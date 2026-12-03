@@ -107,8 +107,8 @@ ElMagistrado/
 ### 1. Clonar el repositorio
 
 ```bash
-git clone <URL-DEL-REPOSITORIO>
-cd ElMagistrado
+git clone https://github.com/Renso-Choquepata/elmagistrado.git
+cd elmagistrado
 ```
 
 ### 2. Configurar la base de datos en PostgreSQL local
