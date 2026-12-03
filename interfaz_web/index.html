@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElMagistrado | Despacho Juridico y Emision de Informes</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v18" />
+            <path d="M5 7h14" />
+            <path d="M8 21h8" />
+            <path d="M5 7l-3 6h6l-3-6z" />
+            <path d="M19 7l-3 6h6l-3-6z" />
+          </svg>
+        </div>
+        <div>
+          <h1>ElMagistrado</h1>
+          <p>Estudio Juridico y Notarial · Jurisdiccion Puno y San Roman</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="status-pill" class="status-pill status-loading">
+          <span class="status-dot"></span>
+          <span id="status-text">Verificando base de datos...</span>
+        </div>
+        <a href="/docs" target="_blank" class="btn-outline">API Swagger</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero-card">
+      <div class="hero-text">
+        <span class="eyebrow">Despacho Legal · Emision Documental Automatizada</span>
+        <h2>Generacion de Informes Juridicos y Notariales</h2>
+        <p>
+          Consulta un expediente por su codigo o seleccionalo del registro del estudio. El sistema recupera los
+          datos del patrocinado y del abogado responsable, incorpora los fundamentos del caso y emite el
+          documento oficial en formato Word segun la especialidad juridica.
+        </p>
+      </div>
+
+      <form id="search-form" class="search-bar" autocomplete="off">
+        <div class="input-group">
+          <label for="codigo-input">Codigo de expediente / informe</label>
+          <input
+            id="codigo-input"
+            type="text"
+            placeholder="Ej. INF-2026-001"
+            required
+          />
+        </div>
+        <div class="form-buttons">
+          <button type="submit" id="btn-buscar" class="btn-secondary">Consultar expediente</button>
+          <button type="button" id="btn-generar" class="btn-primary">Emitir y descargar Word (.docx)</button>
+        </div>
+      </form>
+
+      <div id="feedback-box" class="feedback hidden" role="alert"></div>
+    </section>
+
+    <div class="grid-layout">
+      <!-- Panel izquierdo: Ficha del expediente -->
+      <section class="card card-dossier">
+        <div class="card-header">
+          <div>
+            <h3>Ficha del Expediente</h3>
+            <p>Encabezado oficial registrado en el sistema juridico</p>
+          </div>
+          <span id="preview-badge" class="badge badge-neutral">Sin seleccion</span>
+        </div>
+
+        <div id="preview-empty" class="empty-state">
+          Seleccione un expediente del registro o ingrese su codigo para revisar los datos del patrocinado,
+          la jurisdiccion y la plantilla documental asignada.
+        </div>
+
+        <div id="preview-content" class="preview-grid hidden">
+          <div class="preview-item full preview-title-box">
+            <span class="field-label">Asunto / Titulo del Informe</span>
+            <strong id="p-titulo">-</strong>
+          </div>
+          <div class="preview-item">
+            <span class="field-label">Codigo interno</span>
+            <span id="p-codigo" class="mono">-</span>
+          </div>
+          <div class="preview-item">
+            <span class="field-label">N.° de Expediente / Kardex</span>
+            <span id="p-expediente" class="mono">-</span>
+          </div>
+          <div class="preview-item">
+            <span class="field-label">Especialidad</span>
+            <span id="p-area">-</span>
+          </div>
+          <div class="preview-item">
+            <span class="field-label">Formato de plantilla</span>
+            <span id="p-plantilla" class="mono tag-template">-</span>
+          </div>
+          <div class="preview-item">
+            <span class="field-label">Sede judicial / Provincia</span>
+            <span id="p-sede">-</span>
+          </div>
+          <div class="preview-item">
+            <span class="field-label">Fecha de emision</span>
+            <span id="p-fecha">-</span>
+          </div>
+          <div class="preview-item full">
+            <span class="field-label">Patrocinado / Solicitante</span>
+            <span id="p-solicitante">-</span>
+          </div>
+          <div class="preview-item full">
+            <span class="field-label">Domicilio real y procesal</span>
+            <span id="p-domicilio">-</span>
+          </div>
+          <div class="preview-item full">
+            <span class="field-label">Abogado patrocinante</span>
+            <span id="p-responsable">-</span>
+          </div>
+          <div class="preview-item full">
+            <span class="field-label">Objeto del tramite</span>
+            <span id="p-objeto">-</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel derecho: Registro de expedientes -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h3>Registro de Expedientes</h3>
+            <p>Seleccione un caso para cargar su ficha y emitir el escrito</p>
+          </div>
+          <button type="button" id="btn-recargar" class="btn-ghost">Actualizar</button>
+        </div>
+
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Codigo</th>
+                <th>Especialidad / Plantilla</th>
+                <th>Sede</th>
+                <th>Patrocinado</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="informes-tbody">
+              <tr>
+                <td colspan="5" class="table-empty">Consultando registro de expedientes...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="legend">
+          <span><strong>INF-2026-001 a 005:</strong> expedientes completos listos para emision en Word (5 especialidades).</span>
+          <span><strong>INF-2026-006 / 007 / 008:</strong> expedientes de control para validacion de errores documentales.</span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>Estudio Juridico ElMagistrado · Corte Superior de Justicia de Puno · Sistema de Gestion Documental</span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

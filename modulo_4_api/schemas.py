@@ -1,0 +1,42 @@
+"""Modulo 4: Esquemas Pydantic para las respuestas de la API."""
+
+from pydantic import BaseModel
+
+
+class EstadoSalud(BaseModel):
+    estado: str
+    postgresql: str
+
+
+class InformeResumen(BaseModel):
+    codigo: str
+    titulo: str
+    fecha_emision: str
+    estado: str
+    area: str
+    plantilla: str
+    sede: str
+    solicitante: str
+    responsable: str
+
+
+class InformeEncabezado(BaseModel):
+    codigo: str
+    titulo: str
+    fecha_emision: str
+    expediente: str
+    objeto: str
+    estado: str
+    area: str
+    plantilla: str
+    sede: str
+    provincia: str
+    entidad: str
+    solicitante: str
+    solicitante_dni: str
+    solicitante_domicilio: str
+    domicilio_procesal: str
+    casilla_sinoe: str
+    responsable: str
+    responsable_cargo: str
+    registro_icap: str
