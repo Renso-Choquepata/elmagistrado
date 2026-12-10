@@ -6,6 +6,8 @@ from pydantic import BaseModel
 class EstadoSalud(BaseModel):
     estado: str
     postgresql: str
+    ollama: str
+    modelo_ia: str
 
 
 class InformeResumen(BaseModel):
@@ -40,3 +42,16 @@ class InformeEncabezado(BaseModel):
     responsable: str
     responsable_cargo: str
     registro_icap: str
+
+
+class ResultadoGeneracionIA(BaseModel):
+    codigo: str
+    titulo: str
+    area: str
+    plantilla: str
+    modelo_ia: str
+    tiempo_segundos: float
+    cuerpo_parrafos: list[str]
+    conclusiones: list[str]
+    recomendaciones: list[str]
+    url_descarga: str

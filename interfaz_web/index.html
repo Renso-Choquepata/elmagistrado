@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ElMagistrado | Despacho Juridico y Emision de Informes</title>
+  <title>ElMagistrado | Despacho Juridico e Informes con IA</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
@@ -26,9 +26,13 @@
       </div>
 
       <div class="topbar-actions">
-        <div id="status-pill" class="status-pill status-loading">
+        <div id="status-db-pill" class="status-pill status-loading">
           <span class="status-dot"></span>
-          <span id="status-text">Verificando base de datos...</span>
+          <span id="status-db-text">PostgreSQL...</span>
+        </div>
+        <div id="status-ia-pill" class="status-pill status-loading">
+          <span class="status-dot"></span>
+          <span id="status-ia-text">Qwen3-1.7B...</span>
         </div>
         <a href="/docs" target="_blank" class="btn-outline">API Swagger</a>
       </div>
@@ -38,12 +42,12 @@
   <main class="container">
     <section class="hero-card">
       <div class="hero-text">
-        <span class="eyebrow">Despacho Legal · Emision Documental Automatizada</span>
-        <h2>Generacion de Informes Juridicos y Notariales</h2>
+        <span class="eyebrow">Despacho Legal · Redaccion Juridica Asistida por Qwen3-1.7B Local</span>
+        <h2>Generacion Automatica de Informes Juridicos y Notariales</h2>
         <p>
-          Consulta un expediente por su codigo o seleccionalo del registro del estudio. El sistema recupera los
-          datos del patrocinado y del abogado responsable, incorpora los fundamentos del caso y emite el
-          documento oficial en formato Word segun la especialidad juridica.
+          Consulta un expediente por su codigo o seleccionalo del registro. El sistema obtiene el encabezado
+          en PostgreSQL, valida los hechos en texto plano (.txt), redacta Conclusiones y Recomendaciones
+          independientes con Qwen3-1.7B en local y emite el documento Word oficial segun la especialidad.
         </p>
       </div>
 
@@ -59,9 +63,23 @@
         </div>
         <div class="form-buttons">
           <button type="submit" id="btn-buscar" class="btn-secondary">Consultar expediente</button>
-          <button type="button" id="btn-generar" class="btn-primary">Emitir y descargar Word (.docx)</button>
+          <button type="button" id="btn-generar" class="btn-primary">Generar informe con IA (.docx)</button>
         </div>
       </form>
+
+      <!-- Indicador de progreso mientras Qwen3-1.7B redacta -->
+      <div id="progress-box" class="progress-box hidden" aria-live="polite">
+        <div class="progress-header">
+          <span id="progress-label">Procesando expediente con Qwen3-1.7B local...</span>
+          <span id="progress-timer" class="mono">0 s</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-bar"></div>
+        </div>
+        <p class="progress-note">
+          Ejecutando dos generaciones independientes en local (Conclusiones y Recomendaciones) con control de calidad.
+        </p>
+      </div>
 
       <div id="feedback-box" class="feedback hidden" role="alert"></div>
     </section>
@@ -72,7 +90,7 @@
         <div class="card-header">
           <div>
             <h3>Ficha del Expediente</h3>
-            <p>Encabezado oficial registrado en el sistema juridico</p>
+            <p>Encabezado oficial registrado en PostgreSQL</p>
           </div>
           <span id="preview-badge" class="badge badge-neutral">Sin seleccion</span>
         </div>
@@ -135,7 +153,7 @@
         <div class="card-header">
           <div>
             <h3>Registro de Expedientes</h3>
-            <p>Seleccione un caso para cargar su ficha y emitir el escrito</p>
+            <p>Seleccione un caso para cargar su ficha y generar el escrito con IA</p>
           </div>
           <button type="button" id="btn-recargar" class="btn-ghost">Actualizar</button>
         </div>
@@ -160,15 +178,37 @@
         </div>
 
         <div class="legend">
-          <span><strong>INF-2026-001 a 005:</strong> expedientes completos listos para emision en Word (5 especialidades).</span>
-          <span><strong>INF-2026-006 / 007 / 008:</strong> expedientes de control para validacion de errores documentales.</span>
+          <span><strong>INF-2026-001 a 005:</strong> expedientes completos listos para generacion con Qwen3-1.7B y descarga .docx.</span>
+          <span><strong>INF-2026-006 / 007 / 008:</strong> casos de control para validar manejo de errores de archivos .txt.</span>
         </div>
       </section>
     </div>
+
+    <!-- Panel inferior: Vista previa del resultado redactado por Qwen3-1.7B -->
+    <section id="ia-result-card" class="card card-ia hidden">
+      <div class="card-header">
+        <div>
+          <h3>Resultado Redactado por Qwen3-1.7B</h3>
+          <p id="ia-meta-subtitle">Vista previa de las secciones generadas antes de descargar el documento Word</p>
+        </div>
+        <a id="btn-descargar-docx" href="#" class="btn-download">Descargar Word (.docx)</a>
+      </div>
+
+      <div class="ia-columns">
+        <div class="ia-section">
+          <h4>II. Conclusiones (Prompt independiente 1)</h4>
+          <ul id="ia-conclusiones-list" class="ia-list"></ul>
+        </div>
+        <div class="ia-section">
+          <h4>III. Recomendaciones (Prompt independiente 2)</h4>
+          <ul id="ia-recomendaciones-list" class="ia-list"></ul>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
-    <span>Estudio Juridico ElMagistrado · Corte Superior de Justicia de Puno · Sistema de Gestion Documental</span>
+    <span>Estudio Juridico ElMagistrado · PostgreSQL + Qwen3-1.7B Local + docxtpl/Jinja2 + FastAPI</span>
   </footer>
 
   <script src="/static/app.js"></script>

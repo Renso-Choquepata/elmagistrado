@@ -42,7 +42,7 @@ body {
   flex-direction: column;
 }
 
-/* Barra superior estilo despacho juridico */
+/* Barra superior */
 .topbar {
   background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 100%);
   color: #ffffff;
@@ -89,22 +89,22 @@ body {
 .brand p {
   font-size: 0.82rem;
   color: rgba(255, 255, 255, 0.76);
-  letter-spacing: 0.2px;
 }
 
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .status-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 13px;
+  gap: 7px;
+  padding: 6px 12px;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -142,7 +142,7 @@ body {
   color: #ffffff;
 }
 
-/* Contenedor principal */
+/* Contenedor */
 .container {
   max-width: 1240px;
   width: 100%;
@@ -171,6 +171,10 @@ body {
   border-top: 3px solid var(--navy);
 }
 
+.card-ia {
+  border-top: 3px solid var(--gold);
+}
+
 .eyebrow {
   display: inline-block;
   font-size: 0.72rem;
@@ -195,7 +199,7 @@ body {
 .hero-text p {
   color: var(--text-muted);
   font-size: 0.93rem;
-  max-width: 860px;
+  max-width: 900px;
 }
 
 /* Buscador */
@@ -232,7 +236,6 @@ body {
   text-transform: uppercase;
   background: var(--surface-alt);
   color: var(--navy);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
 .input-group input:focus {
@@ -248,7 +251,8 @@ body {
   flex-wrap: wrap;
 }
 
-button {
+button,
+.btn-download {
   cursor: pointer;
   font-family: inherit;
   font-weight: 600;
@@ -257,6 +261,10 @@ button {
   padding: 11px 18px;
   border: 1px solid transparent;
   transition: all 0.15s ease;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 button:disabled {
@@ -264,13 +272,15 @@ button:disabled {
   cursor: not-allowed;
 }
 
-.btn-primary {
+.btn-primary,
+.btn-download {
   background: var(--navy);
   color: #ffffff;
   border-color: var(--navy);
 }
 
-.btn-primary:hover:not(:disabled) {
+.btn-primary:hover:not(:disabled),
+.btn-download:hover {
   background: var(--navy-deep);
   border-color: var(--gold);
 }
@@ -295,6 +305,57 @@ button:disabled {
 
 .btn-ghost:hover {
   background: var(--surface-alt);
+}
+
+/* Barra de progreso de generacion IA */
+.progress-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--navy);
+  border-radius: 6px;
+}
+
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--navy);
+  margin-bottom: 8px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 7px;
+  background: #e4ded2;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  width: 38%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--navy) 0%, var(--gold) 100%);
+  border-radius: 999px;
+  animation: progress-slide 1.5s infinite ease-in-out;
+}
+
+@keyframes progress-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
+}
+
+.progress-note {
+  margin-top: 8px;
+  font-size: 0.79rem;
+  color: var(--text-muted);
 }
 
 /* Alertas */
@@ -345,6 +406,7 @@ button:disabled {
   margin-bottom: 18px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
 }
 
 .card-header h3 {
@@ -359,7 +421,7 @@ button:disabled {
   margin-top: 2px;
 }
 
-/* Ficha del expediente */
+/* Ficha */
 .empty-state {
   padding: 38px 18px;
   text-align: center;
@@ -419,6 +481,38 @@ button:disabled {
   font-weight: 600;
 }
 
+/* Resultado IA */
+.ia-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.ia-section {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px 18px;
+}
+
+.ia-section h4 {
+  font-family: var(--font-serif);
+  font-size: 0.98rem;
+  color: var(--navy);
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ia-list {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.89rem;
+  color: var(--text);
+}
+
 /* Tabla */
 .table-wrapper {
   overflow-x: auto;
@@ -472,7 +566,6 @@ button:disabled {
   color: var(--text-muted);
 }
 
-/* Estados */
 .badge {
   display: inline-block;
   padding: 3px 9px;
@@ -521,7 +614,8 @@ button:disabled {
 }
 
 @media (max-width: 960px) {
-  .grid-layout {
+  .grid-layout,
+  .ia-columns {
     grid-template-columns: 1fr;
   }
 }

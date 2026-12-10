@@ -1,6 +1,6 @@
-# ElMagistrado — Sistema de Generación Automática de Informes Jurídicos
+# ElMagistrado — Sistema de Generación Automática de Informes Jurídicos con IA-NLP
 
-Sistema backend y panel web desarrollados para la **generación automática de informes jurídicos y notariales en formato Word (`.docx`)**, diseñado para un entorno real de gestión legal en la región **Puno y San Román (Juliaca), Perú**.
+Sistema completo desarrollado en **Python + FastAPI + PostgreSQL + Qwen3-1.7B (local) + docxtpl/Jinja2** para la **generación automática de informes jurídicos y notariales en formato Word (`.docx`)**, diseñado para un entorno real de gestión legal en la región **Puno y San Román (Juliaca), Perú**.
 
 ---
 
@@ -13,7 +13,7 @@ Sistema backend y panel web desarrollados para la **generación automática de i
 | **Escuela Profesional** | Ingeniería de Sistemas |
 | **Asignatura** | Aprendizaje Profundo (Semestre 2026–II) |
 | **Docente** | Ing. Ticona Humpiri, Alfredo Pablo |
-| **Alcance** | Entregable 1 — Flujo completo hasta la generación y descarga de documentos `.docx` |
+| **Alcance** | Sistema completo (Entregable 1 + Entregable 2 con Qwen3-1.7B, frontend y pruebas `pytest`) |
 
 ### Integrantes del Equipo
 
@@ -26,23 +26,20 @@ Sistema backend y panel web desarrollados para la **generación automática de i
 
 ## Arquitectura del Sistema
 
-El sistema sigue una **arquitectura modular** alineada con las etapas del flujo documental:
-
 ```text
-[Cliente Web / Swagger]
-          |  GET /api/informes/{codigo}/generar
+[Interfaz Web / Swagger UI]
+          |  POST /api/informes/{codigo}/generar-ia  o  GET /api/informes/{codigo}/generar
           v
-+-------------------------------------------------------------+
-|  Módulo 4: API REST (FastAPI)                               |
-+------+----------------------+-----------------------+-------+
-       |                      |                       |
-       v                      v                       v
-+---------------+    +-------------------+    +-----------------------+
-| Módulo 1      |    | Módulo 2          |    | Módulo 3              |
-| PostgreSQL    | -> | Lector .txt       | -> | docxtpl + Jinja2      |
-| Encabezado +  |    | UTF-8 estricto +  |    | 5 plantillas por área |
-| plantilla     |    | control errores   |    | salida .docx          |
-+---------------+    +-------------------+    +-----------------------+
++------------------------------------------------------------------------------+
+|  Módulo 4: API REST (FastAPI)                                                |
++-----+--------------------+----------------------+--------------------+-------+
+      |                    |                      |                    |
+      v                    v                      v                    v
++-------------+   +-----------------+   +-------------------+   +------------------+
+| Módulo 1    |   | Módulo 2        |   | Módulo 5 (IA)     |   | Módulo 3         |
+| PostgreSQL  |-> | Lector .txt     |-> | Qwen3-1.7B local  |-> | docxtpl + Jinja2 |
+| Encabezado  |   | UTF-8 + errores |   | 2 prompts + QA    |   | 5 plantillas     |
++-------------+   +-----------------+   +-------------------+   +------------------+
 ```
 
 ### Estructura del Repositorio
@@ -50,55 +47,52 @@ El sistema sigue una **arquitectura modular** alineada con las etapas del flujo 
 ```text
 ElMagistrado/
 ├── modulo_1_base_datos/              # Modelo relacional 3FN en PostgreSQL y consultas SQL
-│   ├── 01_schema.sql                 # Creación de tablas (areas, sedes, solicitantes, responsables, informes)
-│   ├── 02_seed.sql                   # Datos de prueba: 5 casos completos + 3 casos de control de errores
-│   ├── connection.py                 # Gestión de conexión local mediante psycopg 3
-│   └── queries.py                    # Consultas SQL parametrizadas con INNER JOIN
+│   ├── 01_schema.sql
+│   ├── 02_seed.sql
+│   ├── connection.py
+│   └── queries.py
 │
 ├── modulo_2_lectura_txt/             # Lectura validada de archivos .txt y manejo de errores
-│   ├── textos/                       # Archivos de cuerpo por código (INF-2026-001.txt, ...)
-│   ├── exceptions.py                 # Excepciones personalizadas (inexistente, vacío, encoding, formato)
-│   └── reader.py                     # Validación de código, lectura UTF-8 y limpieza de párrafos
+│   ├── textos/
+│   ├── exceptions.py
+│   └── reader.py
 │
-├── modulo_3_plantilla_docx/          # Motor documental docxtpl/Jinja2 y plantillas Word
-│   ├── templates/                    # 5 plantillas diferenciadas por especialidad jurídica
+├── modulo_3_plantilla_docx/          # 5 plantillas Word por especialidad y generador docxtpl
+│   ├── templates/
 │   │   ├── 01_notarial.docx
 │   │   ├── 02_civil.docx
 │   │   ├── 03_familia.docx
 │   │   ├── 04_penal_fiscal.docx
 │   │   └── 05_administrativo_laboral.docx
-│   ├── salida/                       # 5 informes .docx generados como evidencia
-│   └── generator.py                  # Selección dinámica de plantilla y renderizado Jinja2
+│   ├── salida/                       # 5 informes .docx completos generados con Qwen3-1.7B
+│   └── generator.py
 │
-├── modulo_4_api/                     # Capa HTTP en FastAPI
-│   ├── schemas.py                    # Modelos de respuesta validados con Pydantic
-│   └── routes.py                     # Endpoints REST y mapeo de excepciones a códigos HTTP
+├── modulo_4_api/                     # Capa HTTP en FastAPI y esquemas Pydantic
+│   ├── schemas.py
+│   └── routes.py
 │
-├── interfaz_web/                     # Interfaz web estilo despacho jurídico (HTML, CSS, JS)
-│   ├── index.html
+├── modulo_5_ia/                      # Integración local de Qwen3-1.7B (Ollama)
+│   ├── prompts.py                    # 2 prompts independientes (Conclusiones y Recomendaciones)
+│   ├── quality.py                    # Limpieza (<think>, formato), idioma español y longitud máxima
+│   └── llm_service.py                # Cliente local con reintento automático y control de errores
+│
+├── interfaz_web/                     # Frontend estilo despacho jurídico (HTML, CSS, JS)
+│   ├── index.html                    # Estado de BD + IA, indicador de progreso, vista previa y descarga
 │   ├── styles.css
 │   └── app.js
 │
-├── docs/                             # Documentación técnica entregable
-│   └── Informe_Tecnico_Entregable1_ElMagistrado.pdf
+├── tests/                            # Pruebas automatizadas con pytest
+│   ├── test_modulo_2_txt.py
+│   ├── test_modulo_5_ia.py
+│   └── test_modulo_3_y_4.py
 │
-├── config.py                         # Configuración central y lectura de .env
-├── main.py                           # Punto de entrada de FastAPI (interfaz en / y Swagger en /docs)
-├── requirements.txt                  # Dependencias Python
-├── .env.example                      # Plantilla de variables de entorno
-└── .gitignore                        # Exclusión de credenciales, entornos virtuales y temporales
+├── docs/                             # Informes técnicos en PDF
+├── config.py
+├── main.py
+├── requirements.txt
+├── .env.example
+└── .gitignore
 ```
-
----
-
-## Stack Tecnológico
-
-| Capa | Tecnología | Uso principal |
-|---|---|---|
-| Base de datos | PostgreSQL (local) + `psycopg[binary]` | Persistencia relacional normalizada del encabezado de expedientes |
-| Backend API | Python 3.10+ · FastAPI · Uvicorn | Orquestación de módulos, validación Pydantic y descarga binaria |
-| Documentos Word | `docxtpl` · Jinja2 · `python-docx` | Renderizado dinámico sobre plantillas `.docx` con formato judicial peruano |
-| Interfaz de prueba | HTML5 · CSS3 · JavaScript · Swagger UI | Panel web de despacho jurídico en `/` y consola OpenAPI en `/docs` |
 
 ---
 
@@ -111,16 +105,24 @@ git clone https://github.com/Renso-Choquepata/elmagistrado.git
 cd elmagistrado
 ```
 
-### 2. Configurar la base de datos en PostgreSQL local
+### 2. Configurar PostgreSQL local
 
-1. Abrir **pgAdmin 4** (o `psql`) y crear una base de datos llamada `elmagistrado`.
-2. Ejecutar los scripts SQL en orden dentro de `elmagistrado`:
+1. Crear la base de datos `elmagistrado` en **pgAdmin 4** (o `psql`).
+2. Ejecutar en orden:
    - `modulo_1_base_datos/01_schema.sql`
    - `modulo_1_base_datos/02_seed.sql`
 
-### 3. Configurar variables de entorno
+### 3. Preparar el modelo local `Qwen/Qwen3-1.7B` con Ollama
 
-Copiar `.env.example` a `.env` y completar la contraseña local de PostgreSQL:
+Instalar Ollama y descargar el modelo local:
+
+```powershell
+ollama pull qwen3:1.7b
+```
+
+### 4. Configurar variables de entorno
+
+Copiar `.env.example` a `.env` y ajustar la contraseña de PostgreSQL:
 
 ```env
 DB_HOST=localhost
@@ -128,27 +130,30 @@ DB_PORT=5432
 DB_NAME=elmagistrado
 DB_USER=postgres
 DB_PASSWORD=tu_contrasena
+OLLAMA_URL=http://localhost:11434
+OLLAMA_MODEL=qwen3:1.7b
+OLLAMA_TIMEOUT=120
+OLLAMA_MAX_REINTENTOS=2
 ```
 
-### 4. Crear entorno virtual e instalar dependencias
-
-En Windows (PowerShell):
+### 5. Instalar dependencias y arrancar el servidor
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-```
-
-### 5. Iniciar el servidor
-
-```powershell
 uvicorn main:app --reload
 ```
 
-Accesos disponibles en el navegador:
+Accesos en el navegador:
 - **Interfaz Web (Despacho Jurídico):** `http://127.0.0.1:8000/`
 - **Documentación Interactiva (Swagger UI):** `http://127.0.0.1:8000/docs`
+
+### 6. Ejecutar pruebas automatizadas
+
+```powershell
+pytest -v
+```
 
 ---
 
@@ -156,42 +161,18 @@ Accesos disponibles en el navegador:
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| `GET` | `/` | Interfaz web principal para consultar expedientes y descargar informes `.docx` |
+| `GET` | `/` | Interfaz web con estado en vivo, indicador de progreso, vista previa IA y descarga |
 | `GET` | `/docs` | Documentación interactiva OpenAPI (Swagger UI) |
-| `GET` | `/api/salud` | Verifica el estado del servidor FastAPI y la conexión a PostgreSQL |
+| `GET` | `/api/salud` | Verifica conectividad con PostgreSQL y disponibilidad de `qwen3:1.7b` en Ollama |
 | `GET` | `/api/informes` | Lista todos los informes registrados junto con su especialidad y plantilla |
-| `GET` | `/api/informes/{codigo}` | Devuelve el encabezado completo del informe en formato JSON |
-| `GET` | `/api/informes/{codigo}/generar` | Genera y descarga el documento `.docx` aplicando la plantilla del área |
+| `GET` | `/api/informes/{codigo}` | Devuelve el encabezado completo del informe en JSON |
+| `POST` | `/api/informes/{codigo}/generar-ia` | Ejecuta el flujo completo con Qwen3-1.7B, guarda el `.docx` y devuelve vista previa JSON |
+| `GET` | `/api/informes/{codigo}/descargar` | Descarga el `.docx` previamente generado |
+| `GET` | `/api/informes/{codigo}/generar` | Ejecuta el flujo completo con Qwen3-1.7B y devuelve directamente el archivo `.docx` |
 
 ---
 
-## Plantillas por Especialidad y Casos de Prueba
+## Casos de Prueba
 
-### Casos exitosos (generación de `.docx` — HTTP `200`)
-
-| Código | Especialidad | Sede | Plantilla aplicada |
-|---|---|---|---|
-| `INF-2026-001` | Notarial | Puno | `01_notarial.docx` |
-| `INF-2026-002` | Civil | Juliaca | `02_civil.docx` |
-| `INF-2026-003` | Familia | Azángaro | `03_familia.docx` |
-| `INF-2026-004` | Penal y Fiscal | Puno | `04_penal_fiscal.docx` |
-| `INF-2026-005` | Administrativo y Laboral | Azángaro | `05_administrativo_laboral.docx` |
-
-### Casos de control de errores
-
-| Código de prueba | Código HTTP | Validación demostrada |
-|---|---|---|
-| `INF-9999-999` | `404` | Código de informe inexistente en PostgreSQL |
-| `INF-2026-006` | `404` | Registro existente en BD pero archivo `INF-2026-006.txt` inexistente |
-| `INF-2026-007` | `422` | Archivo `INF-2026-007.txt` vacío |
-| `INF-2026-008` | `422` | Archivo `INF-2026-008.txt` con codificación inválida (no UTF-8) |
-| `../secreto` | `400` | Código con formato no permitido (protección contra *path traversal*) |
-
----
-
-## Evidencias Incluidas
-
-- **Scripts SQL:** `modulo_1_base_datos/01_schema.sql` y `modulo_1_base_datos/02_seed.sql`.
-- **Cinco plantillas Word con marcadores Jinja2:** `modulo_3_plantilla_docx/templates/`.
-- **Cinco informes `.docx` de muestra generados:** `modulo_3_plantilla_docx/salida/`.
-- **Informe técnico en PDF (5 páginas):** `docs/Informe_Tecnico_Entregable1_ElMagistrado.pdf`.
+- **Exitosos (HTTP `200`, 5 especialidades):** `INF-2026-001` (Notarial), `INF-2026-002` (Civil), `INF-2026-003` (Familia), `INF-2026-004` (Penal y Fiscal), `INF-2026-005` (Administrativo y Laboral).
+- **Errores controlados:** `INF-9999-999` (`404` BD), `INF-2026-006` (`404` archivo `.txt` faltante), `INF-2026-007` (`422` archivo vacío), `INF-2026-008` (`422` codificación inválida), `../secreto` (`400` formato inválido), Ollama inactivo (`502` error del modelo).
