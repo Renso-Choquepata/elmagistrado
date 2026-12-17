@@ -1,216 +1,130 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ElMagistrado | Despacho Juridico e Informes con IA</title>
-  <link rel="stylesheet" href="/static/styles.css" />
-</head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3v18" />
-            <path d="M5 7h14" />
-            <path d="M8 21h8" />
-            <path d="M5 7l-3 6h6l-3-6z" />
-            <path d="M19 7l-3 6h6l-3-6z" />
-          </svg>
-        </div>
-        <div>
-          <h1>ElMagistrado</h1>
-          <p>Estudio Juridico y Notarial · Jurisdiccion Puno y San Roman</p>
-        </div>
-      </div>
-
-      <div class="topbar-actions">
-        <div id="status-db-pill" class="status-pill status-loading">
-          <span class="status-dot"></span>
-          <span id="status-db-text">PostgreSQL...</span>
-        </div>
-        <div id="status-ia-pill" class="status-pill status-loading">
-          <span class="status-dot"></span>
-          <span id="status-ia-text">Qwen3-1.7B...</span>
-        </div>
-        <a href="/docs" target="_blank" class="btn-outline">API Swagger</a>
-      </div>
-    </div>
-  </header>
-
-  <main class="container">
-    <section class="hero-card">
-      <div class="hero-text">
-        <span class="eyebrow">Despacho Legal · Redaccion Juridica Asistida por Qwen3-1.7B Local</span>
-        <h2>Generacion Automatica de Informes Juridicos y Notariales</h2>
-        <p>
-          Consulta un expediente por su codigo o seleccionalo del registro. El sistema obtiene el encabezado
-          en PostgreSQL, valida los hechos en texto plano (.txt), redacta Conclusiones y Recomendaciones
-          independientes con Qwen3-1.7B en local y emite el documento Word oficial segun la especialidad.
-        </p>
-      </div>
-
-      <form id="search-form" class="search-bar" autocomplete="off">
-        <div class="input-group">
-          <label for="codigo-input">Codigo de expediente / informe</label>
-          <input
-            id="codigo-input"
-            type="text"
-            placeholder="Ej. INF-2026-001"
-            required
-          />
-        </div>
-        <div class="form-buttons">
-          <button type="submit" id="btn-buscar" class="btn-secondary">Consultar expediente</button>
-          <button type="button" id="btn-generar" class="btn-primary">Generar informe con IA (.docx)</button>
-        </div>
-      </form>
-
-      <!-- Indicador de progreso mientras Qwen3-1.7B redacta -->
-      <div id="progress-box" class="progress-box hidden" aria-live="polite">
-        <div class="progress-header">
-          <span id="progress-label">Procesando expediente con Qwen3-1.7B local...</span>
-          <span id="progress-timer" class="mono">0 s</span>
-        </div>
-        <div class="progress-track">
-          <div class="progress-bar"></div>
-        </div>
-        <p class="progress-note">
-          Ejecutando dos generaciones independientes en local (Conclusiones y Recomendaciones) con control de calidad.
-        </p>
-      </div>
-
-      <div id="feedback-box" class="feedback hidden" role="alert"></div>
-    </section>
-
-    <div class="grid-layout">
-      <!-- Panel izquierdo: Ficha del expediente -->
-      <section class="card card-dossier">
-        <div class="card-header">
-          <div>
-            <h3>Ficha del Expediente</h3>
-            <p>Encabezado oficial registrado en PostgreSQL</p>
-          </div>
-          <span id="preview-badge" class="badge badge-neutral">Sin seleccion</span>
-        </div>
-
-        <div id="preview-empty" class="empty-state">
-          Seleccione un expediente del registro o ingrese su codigo para revisar los datos del patrocinado,
-          la jurisdiccion y la plantilla documental asignada.
-        </div>
-
-        <div id="preview-content" class="preview-grid hidden">
-          <div class="preview-item full preview-title-box">
-            <span class="field-label">Asunto / Titulo del Informe</span>
-            <strong id="p-titulo">-</strong>
-          </div>
-          <div class="preview-item">
-            <span class="field-label">Codigo interno</span>
-            <span id="p-codigo" class="mono">-</span>
-          </div>
-          <div class="preview-item">
-            <span class="field-label">N.° de Expediente / Kardex</span>
-            <span id="p-expediente" class="mono">-</span>
-          </div>
-          <div class="preview-item">
-            <span class="field-label">Especialidad</span>
-            <span id="p-area">-</span>
-          </div>
-          <div class="preview-item">
-            <span class="field-label">Formato de plantilla</span>
-            <span id="p-plantilla" class="mono tag-template">-</span>
-          </div>
-          <div class="preview-item">
-            <span class="field-label">Sede judicial / Provincia</span>
-            <span id="p-sede">-</span>
-          </div>
-          <div class="preview-item">
-            <span class="field-label">Fecha de emision</span>
-            <span id="p-fecha">-</span>
-          </div>
-          <div class="preview-item full">
-            <span class="field-label">Patrocinado / Solicitante</span>
-            <span id="p-solicitante">-</span>
-          </div>
-          <div class="preview-item full">
-            <span class="field-label">Domicilio real y procesal</span>
-            <span id="p-domicilio">-</span>
-          </div>
-          <div class="preview-item full">
-            <span class="field-label">Abogado patrocinante</span>
-            <span id="p-responsable">-</span>
-          </div>
-          <div class="preview-item full">
-            <span class="field-label">Objeto del tramite</span>
-            <span id="p-objeto">-</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- Panel derecho: Registro de expedientes -->
-      <section class="card">
-        <div class="card-header">
-          <div>
-            <h3>Registro de Expedientes</h3>
-            <p>Seleccione un caso para cargar su ficha y generar el escrito con IA</p>
-          </div>
-          <button type="button" id="btn-recargar" class="btn-ghost">Actualizar</button>
-        </div>
-
-        <div class="table-wrapper">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Codigo</th>
-                <th>Especialidad / Plantilla</th>
-                <th>Sede</th>
-                <th>Patrocinado</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
-            <tbody id="informes-tbody">
-              <tr>
-                <td colspan="5" class="table-empty">Consultando registro de expedientes...</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="legend">
-          <span><strong>INF-2026-001 a 005:</strong> expedientes completos listos para generacion con Qwen3-1.7B y descarga .docx.</span>
-          <span><strong>INF-2026-006 / 007 / 008:</strong> casos de control para validar manejo de errores de archivos .txt.</span>
-        </div>
-      </section>
-    </div>
-
-    <!-- Panel inferior: Vista previa del resultado redactado por Qwen3-1.7B -->
-    <section id="ia-result-card" class="card card-ia hidden">
-      <div class="card-header">
-        <div>
-          <h3>Resultado Redactado por Qwen3-1.7B</h3>
-          <p id="ia-meta-subtitle">Vista previa de las secciones generadas antes de descargar el documento Word</p>
-        </div>
-        <a id="btn-descargar-docx" href="#" class="btn-download">Descargar Word (.docx)</a>
-      </div>
-
-      <div class="ia-columns">
-        <div class="ia-section">
-          <h4>II. Conclusiones (Prompt independiente 1)</h4>
-          <ul id="ia-conclusiones-list" class="ia-list"></ul>
-        </div>
-        <div class="ia-section">
-          <h4>III. Recomendaciones (Prompt independiente 2)</h4>
-          <ul id="ia-recomendaciones-list" class="ia-list"></ul>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Expedientes · El Magistrado</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <script defer src="/static/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap masthead">
+        <div class="brand"><i data-icon="scale"></i>El Magistrado</div>
+        <nav aria-label="Secciones">
+          <button data-page="cases" aria-current="page"><i data-icon="folders"></i>Expedientes</button>
+          <button data-page="templates"><i data-icon="layout-template"></i>Plantillas</button>
+          <button data-page="documents"><i data-icon="files"></i>Documentos</button>
+        </nav>
+        <div class="services">
+          <span id="db">Base de datos</span><span id="ai">IA local</span>
+          <button id="help" title="Ayuda y estado del sistema" aria-label="Ayuda y estado del sistema">
+            <i data-icon="circle-help"></i>
+          </button>
         </div>
       </div>
-    </section>
-  </main>
+    </header>
 
-  <footer class="footer">
-    <span>Estudio Juridico ElMagistrado · PostgreSQL + Qwen3-1.7B Local + docxtpl/Jinja2 + FastAPI</span>
-  </footer>
+    <main class="wrap">
+      <div class="heading">
+        <h1 id="heading">Expedientes</h1>
+        <span class="count" id="total"></span>
+        <button class="outline" id="refresh"><i data-icon="refresh-cw"></i>Actualizar</button>
+      </div>
 
-  <script src="/static/app.js"></script>
-</body>
+      <div id="workspace">
+        <section class="card browser" aria-label="Registro de expedientes">
+          <div class="tools">
+            <div class="search">
+              <i data-icon="search"></i>
+              <input
+                type="search"
+                id="query"
+                placeholder="Buscar por nombre, código o expediente"
+                aria-label="Buscar por nombre, código, expediente, sede o abogado"
+                autocomplete="off"
+              />
+              <kbd>/</kbd>
+            </div>
+            <button
+              class="outline"
+              id="filter"
+              title="Filtros y orden"
+              aria-label="Filtros y orden"
+              aria-expanded="false"
+              aria-controls="filters"
+            >
+              <i data-icon="sliders-horizontal"></i>
+            </button>
+          </div>
+          <div id="filters" hidden>
+            <label>Especialidad<select id="area"></select></label>
+            <label>Sede<select id="location"></select></label>
+            <label
+              >Orden<select id="order">
+                <option value="codigo">Por código</option>
+                <option value="fecha">Más recientes</option>
+                <option value="solicitante">Por nombre</option>
+              </select></label
+            >
+            <button class="link" id="reset">Limpiar filtros</button>
+          </div>
+          <div class="tabs" id="states" aria-label="Filtrar por estado"></div>
+          <span class="sr" id="result-count" role="status"></span>
+          <div id="list"></div>
+        </section>
+
+        <section id="detail" class="card" aria-label="Expediente seleccionado">
+          <div id="empty" class="empty"></div>
+          <article id="file" hidden>
+            <button class="back link" id="back"><i data-icon="arrow-left"></i>Volver al listado</button>
+            <div class="cover">
+              <div class="reference"><span id="code"></span><span id="specialty"></span></div>
+              <h2 id="title"></h2>
+              <div class="meta">
+                <i data-icon="map-pin"></i><span id="city"></span><i data-icon="calendar-days"></i
+                ><span id="date"></span>
+              </div>
+            </div>
+            <div class="tabs" id="tabs" aria-label="Contenido del expediente">
+              <button data-view="summary"><i data-icon="clipboard-list"></i>Ficha general</button>
+              <button data-view="facts"><i data-icon="align-left"></i>Antecedentes</button>
+              <button data-view="preview"><i data-icon="file-text"></i>Vista previa</button>
+              <button id="expand" title="Ampliar" aria-label="Ampliar"><i data-icon="maximize-2"></i></button>
+            </div>
+            <div id="content" tabindex="0"></div>
+            <footer>
+              <div id="notice" role="status" hidden></div>
+              <div class="actions">
+                <button id="choose" class="outline" title="Seleccionar plantilla">
+                  <i data-icon="layout-template"></i>
+                  <span>Plantilla<strong id="format"></strong></span>
+                  <i data-icon="chevron-down"></i>
+                </button>
+                <button id="generate"><i data-icon="sparkles"></i>Generar con IA</button>
+                <a
+                  id="download"
+                  class="outline"
+                  title="Descargar Word guardado"
+                  aria-label="Descargar Word guardado"
+                  ><i data-icon="download"></i
+                ></a>
+              </div>
+            </footer>
+          </article>
+        </section>
+      </div>
+
+      <section id="gallery" aria-label="Plantillas disponibles" hidden></section>
+    </main>
+
+    <dialog id="modal" aria-labelledby="modal-title">
+      <div class="dialog-head">
+        <h2 id="modal-title"></h2>
+        <button aria-label="Cerrar" id="close"><i data-icon="x"></i></button>
+      </div>
+      <div id="modal-body"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
 </html>

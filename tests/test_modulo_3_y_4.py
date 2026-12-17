@@ -88,3 +88,65 @@ def test_endpoint_generar_devuelve_502_si_falla_modelo_ia(monkeypatch):
     with pytest.raises(HTTPException) as exc_info:
         routes.generar_informe_con_vista_previa("INF-2026-001")
     assert exc_info.value.status_code == 502
+
+
+@pytest.fixture
+def registro(monkeypatch, tmp_path):
+    encabezado = {**ENCABEZADO_EJEMPLO, "titulo": "Asunto A & B <revisión>"}
+    monkeypatch.setattr(routes, "SALIDA_DIR", tmp_path)
+    monkeypatch.setattr(routes, "obtener_encabezado_por_codigo", lambda _: encabezado)
+    monkeypatch.setattr(routes, "listar_informes", lambda: [encabezado])
+    monkeypatch.setattr(routes, "listar_plantillas", lambda: [{"plantilla": "02_civil.docx"}])
+    return encabezado
+
+
+def test_vista_borrador_renderiza_otra_plantilla_sin_escribir(registro, tmp_path):
+    vista = routes.visualizar_documento(registro["codigo"], "02_civil.docx")
+    assert registro["titulo"] in vista.bloques
+    assert any("INFORME PROCESAL CIVIL" in p for p in vista.bloques)
+    assert ["EXPEDIENTE JUDICIAL", registro["expediente"]] in vista.bloques[5]
+    assert "{{" not in str(vista.bloques)
+    assert "Por generar" in str(vista.bloques)
+    assert registro["plantilla"] == "01_notarial.docx"
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("ruta", [routes.visualizar_documento, routes.generar_informe_con_vista_previa])
+def test_rechaza_plantillas_ajenas_al_catalogo(registro, ruta):
+    with pytest.raises(HTTPException) as error:
+        ruta(registro["codigo"], "../salida/INF-2026-001.docx")
+    assert error.value.status_code == 422
+
+
+def test_vista_guardada_usa_el_word_real_y_no_el_txt(registro, tmp_path, monkeypatch):
+    codigo = registro["codigo"]
+    assert not routes.obtener_lista_informes()[0]["generado"]
+    with pytest.raises(HTTPException) as error:
+        routes.visualizar_documento(codigo)
+    assert error.value.status_code == 404
+    generar_documento_docx(
+        registro, ["Cuerpo guardado"], ["Conclusión guardada"], ["Revisión"], salida_dir=tmp_path
+    )
+    monkeypatch.setattr(routes, "leer_cuerpo_txt", lambda _: ["Texto actualizado"])
+    assert routes.obtener_lista_informes()[0]["generado"]
+    assert routes.consultar_antecedentes(codigo) == ["Texto actualizado"]
+    vista = routes.visualizar_documento(codigo)
+    assert "Cuerpo guardado" in vista.bloques
+    assert "- Conclusión guardada" in vista.bloques
+    assert "Texto actualizado" not in vista.bloques
+
+
+def test_generacion_con_formato_elegido_no_cambia_el_registro(registro, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        routes, "generar_conclusiones_y_recomendaciones",
+        lambda *_: {"conclusiones": ["Prueba"], "recomendaciones": ["Revisar"]},
+    )
+    monkeypatch.setattr(
+        routes, "generar_documento_docx",
+        lambda **datos: generar_documento_docx(**datos, salida_dir=tmp_path),
+    )
+    res = routes.generar_informe_con_vista_previa(registro["codigo"], "02_civil.docx")
+    assert res.plantilla == "02_civil.docx"
+    assert registro["plantilla"] == "01_notarial.docx"
+    vista = routes.visualizar_documento(res.codigo)
+    assert any("INFORME PROCESAL CIVIL" in p for p in vista.bloques)

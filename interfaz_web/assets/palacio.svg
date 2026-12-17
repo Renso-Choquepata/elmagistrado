@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 380 220" fill="none" stroke="#b4ecff" stroke-width=".95" stroke-linejoin="round">
+  <defs>
+    <pattern id="hatch" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <path d="M0 0V3" stroke-width="1.2"/>
+    </pattern>
+    <pattern id="teeth" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path d="M1 0V4H4V0"/>
+    </pattern>
+    <g id="column">
+      <path d="M-22 0H22V4H-22ZM-20 4H20V7H-20Z" fill="url(#hatch)"/>
+      <path d="M-18 7Q-20 15 -13 19H13Q20 15 18 7ZM-19 10H19M-17 15H17M-14 19V22H14V19"/>
+      <path d="M-13 22L-17 178H17L13 22ZM-14 25H14M-13 28H13M-12 30L-15 175M-10 30L-13 175M10 30L13 175M12 30L15 175"/>
+      <path d="M-8 178L-6 33Q-5 29 -4 33L-5 178M-1.8 178L-1.4 33Q0 29 1.4 33L1.8 178M5 178L4 33Q5 29 6 33L8 178"/>
+      <path d="M5 23L6 176H17L13 23Z" fill="url(#hatch)" stroke="none"/>
+    </g>
+    <g id="front">
+      <path d="M0 80L178 0L356 80V86H0Z" fill="url(#hatch)"/>
+      <path d="M0 80L178 0L356 80M0 77L178 -3L356 77M2 84L178 5L354 84M10 84L178 10L346 84"/>
+      <path d="M22 84L178 15L334 84Z" fill="#12658a"/>
+      <path d="M41 80L178 21L315 80Z"/>
+      <circle cx="178" cy="54" r="21"/>
+      <circle cx="178" cy="54" r="18" stroke-dasharray="1 2"/>
+      <path d="M178 41V66M171 66H185M166 48Q172 48 178 45Q184 48 190 48M166 48L161 59H171ZM190 48L185 59H195ZM161 59Q166 65 171 59M185 59Q190 65 195 59"/>
+      <path d="M146 69Q140 50 160 35M147 64Q136 61 132 53Q142 56 147 64M146 58Q137 49 140 45Q146 49 146 58M150 48Q145 38 148 36Q152 43 150 48M210 69Q216 50 196 35M209 64Q220 61 224 53Q214 56 209 64M210 58Q219 49 216 45Q210 49 210 58M206 48Q211 38 208 36Q204 43 206 48"/>
+      <path d="M-2 85H358V90H-2ZM2 90H354V97H2Z" fill="url(#teeth)"/>
+      <path d="M6 97H350V118H6ZM7 100H349M7 113H349M7 116H349M11 119H345V122H11Z"/>
+      <path d="M21 123H335V290H21Z" fill="url(#hatch)" opacity=".45"/>
+      <use xlink:href="#column" x="36" y="123"/><use xlink:href="#column" x="93" y="123"/>
+      <use xlink:href="#column" x="150" y="123"/><use xlink:href="#column" x="207" y="123"/>
+      <use xlink:href="#column" x="264" y="123"/><use xlink:href="#column" x="321" y="123"/>
+    </g>
+  </defs>
+  <g opacity=".35" stroke-width=".65">
+    <path d="M0 146L380 61M0 156L380 71M0 124L380 39M0 140L380 55M0 190L380 105M50 20V220M124 7V220M299 0V220M310 0V220M0 170L340 0M0 180L360 0M22 110H380M22 90H380"/>
+  </g>
+  <use xlink:href="#front" transform="matrix(.91 -.19 -.08 1 95 56)"/>
+</svg>

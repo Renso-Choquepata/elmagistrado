@@ -11,6 +11,8 @@ class EstadoSalud(BaseModel):
 
 
 class InformeResumen(BaseModel):
+    expediente: str
+    generado: bool
     codigo: str
     titulo: str
     fecha_emision: str
@@ -55,3 +57,14 @@ class ResultadoGeneracionIA(BaseModel):
     conclusiones: list[str]
     recomendaciones: list[str]
     url_descarga: str
+
+
+class Plantilla(BaseModel):
+    area: str
+    descripcion: str
+    plantilla: str
+
+
+class VistaDocumento(BaseModel):
+    # Cada bloque es un párrafo o una tabla, en el orden del archivo Word.
+    bloques: list[str | list[list[str]]]

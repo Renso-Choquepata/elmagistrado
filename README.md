@@ -149,6 +149,13 @@ Accesos en el navegador:
 - **Interfaz Web (Despacho Jurídico):** `http://127.0.0.1:8000/`
 - **Documentación Interactiva (Swagger UI):** `http://127.0.0.1:8000/docs`
 
+### Uso del despacho
+
+- En **Expedientes**, pulsa `/` para buscar por nombre, código, número de expediente, especialidad, abogado o sede. Puedes combinar términos y filtrar por estado. El botón junto al buscador permite filtrar por sede, especialidad y ordenar los resultados.
+- En la ficha, **Antecedentes** muestra el texto de origen. **Vista previa** permite leer el Word guardado o el borrador de la plantilla sin invocar la IA. El visor adapta el texto y las tablas a la pantalla. Para consultar la paginación y el formato de impresión, descarga el Word.
+- En **Plantillas** puedes consultar las especialidades y abrir sus expedientes. Para probar otro formato en el expediente actual, usa el selector de plantilla en la ficha. El cambio solo se aplica a la generación actual. Cada plantilla incluye un marco normativo propio que debes verificar.
+- **Generar con IA** guarda un Word por código. La interfaz pide confirmación para reemplazar el documento existente. **Documentos** reúne los informes guardados. Revisa las conclusiones y recomendaciones antes de usar el archivo.
+
 ### 6. Ejecutar pruebas automatizadas
 
 ```powershell
@@ -164,9 +171,12 @@ pytest -v
 | `GET` | `/` | Interfaz web con estado en vivo, indicador de progreso, vista previa IA y descarga |
 | `GET` | `/docs` | Documentación interactiva OpenAPI (Swagger UI) |
 | `GET` | `/api/salud` | Verifica conectividad con PostgreSQL y disponibilidad de `qwen3:1.7b` en Ollama |
-| `GET` | `/api/informes` | Lista todos los informes registrados junto con su especialidad y plantilla |
+| `GET` | `/api/informes` | Lista los informes, su número de expediente y si existe un Word guardado |
+| `GET` | `/api/plantillas` | Catálogo de especialidades y plantillas disponibles |
+| `GET` | `/api/informes/{codigo}/antecedentes` | Párrafos del archivo de texto validado |
+| `GET` | `/api/informes/{codigo}/vista` | Párrafos y tablas del Word guardado. Con `?plantilla=01_notarial.docx` prepara un borrador en memoria |
 | `GET` | `/api/informes/{codigo}` | Devuelve el encabezado completo del informe en JSON |
-| `POST` | `/api/informes/{codigo}/generar-ia` | Ejecuta el flujo completo con Qwen3-1.7B, guarda el `.docx` y devuelve vista previa JSON |
+| `POST` | `/api/informes/{codigo}/generar-ia` | Ejecuta el flujo completo con Qwen3-1.7B, guarda el `.docx` y devuelve vista previa JSON. Admite `?plantilla=` con un archivo del catálogo |
 | `GET` | `/api/informes/{codigo}/descargar` | Descarga el `.docx` previamente generado |
 | `GET` | `/api/informes/{codigo}/generar` | Ejecuta el flujo completo con Qwen3-1.7B y devuelve directamente el archivo `.docx` |
 

@@ -36,6 +36,7 @@ WHERE i.codigo = %s;
 SQL_LISTAR_INFORMES = """
 SELECT
     i.codigo,
+    i.expediente,
     i.titulo,
     TO_CHAR(i.fecha_emision, 'DD/MM/YYYY') AS fecha_emision,
     i.estado,
@@ -66,4 +67,15 @@ def listar_informes() -> list[dict]:
     with obtener_conexion() as conn:
         with conn.cursor() as cur:
             cur.execute(SQL_LISTAR_INFORMES)
+            return cur.fetchall()
+
+
+def listar_plantillas() -> list[dict]:
+    """Catálogo de formatos autorizados por el despacho."""
+    with obtener_conexion() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT nombre AS area, descripcion, plantilla
+                FROM areas ORDER BY plantilla
+            """)
             return cur.fetchall()

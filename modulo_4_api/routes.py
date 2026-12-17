@@ -1,14 +1,19 @@
 """Modulo 4: Rutas FastAPI que integran PostgreSQL, Lectura TXT, Qwen3-1.7B y Plantilla DOCX."""
 
 import time
+from pathlib import Path
+from zipfile import BadZipFile
 
 import psycopg
+from docx import Document
+from docx.opc.exceptions import PackageNotFoundError
+from docx.table import Table
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from config import OLLAMA_MODEL, SALIDA_DIR
 from modulo_1_base_datos.connection import verificar_conexion
-from modulo_1_base_datos.queries import listar_informes, obtener_encabezado_por_codigo
+from modulo_1_base_datos.queries import listar_informes, listar_plantillas, obtener_encabezado_por_codigo
 from modulo_2_lectura_txt.exceptions import (
     ArchivoNoEncontradoError,
     ArchivoVacioError,
@@ -19,12 +24,15 @@ from modulo_2_lectura_txt.reader import leer_cuerpo_txt, validar_codigo
 from modulo_3_plantilla_docx.generator import (
     ErrorGeneracionDocumento,
     generar_documento_docx,
+    renderizar_plantilla,
 )
 from modulo_4_api.schemas import (
     EstadoSalud,
     InformeEncabezado,
     InformeResumen,
     ResultadoGeneracionIA,
+    Plantilla,
+    VistaDocumento,
 )
 from modulo_5_ia.llm_service import (
     ErrorModeloIA,
@@ -39,35 +47,39 @@ DOCX_MEDIA_TYPE = (
 )
 
 
-def _ejecutar_flujo_completo(codigo: str) -> tuple[str, dict, list[str], dict, str, float]:
-    """Ejecuta los Modulos 1, 2, 5 y 3 de forma ordenada y retorna los resultados."""
+@router.get("/plantillas", response_model=list[Plantilla])
+def obtener_plantillas():
     try:
-        codigo_valido = validar_codigo(codigo)
-    except CodigoInformeInvalidoError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    # Modulo 1: Consultar encabezado en PostgreSQL
-    try:
-        encabezado = obtener_encabezado_por_codigo(codigo_valido)
+        return listar_plantillas()
     except psycopg.Error as exc:
-        raise HTTPException(
-            status_code=503,
-            detail=f"Error al consultar PostgreSQL: {exc}",
-        ) from exc
+        raise HTTPException(503, "No se pudo consultar el catálogo de plantillas.") from exc
 
-    if encabezado is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"El informe '{codigo_valido}' no esta registrado en la base de datos.",
-        )
 
+def _preparar_encabezado(codigo: str, plantilla: str | None) -> dict:
+    encabezado = obtener_detalle_informe(codigo)
+    if plantilla is None or plantilla == encabezado["plantilla"]:
+        return encabezado
+    if not any(item["plantilla"] == plantilla for item in obtener_plantillas()):
+        raise HTTPException(422, "El formato elegido no está en el catálogo.")
+    return {**encabezado, "plantilla": plantilla}
+
+
+def _leer_antecedentes(codigo_valido: str) -> list[str]:
     # Modulo 2: Leer y validar cuerpo desde <codigo>.txt
     try:
-        cuerpo_parrafos = leer_cuerpo_txt(codigo_valido)
+        return leer_cuerpo_txt(codigo_valido)
     except ArchivoNoEncontradoError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        raise HTTPException(status_code=404, detail="Falta el archivo de antecedentes del expediente.") from exc
     except (ArchivoVacioError, CodificacionInvalidaError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _ejecutar_flujo_completo(
+    codigo: str, plantilla: str | None = None,
+) -> tuple[str, dict, list[str], dict, str, float]:
+    encabezado = _preparar_encabezado(codigo, plantilla)
+    codigo_valido = validar_codigo(codigo)
+    cuerpo_parrafos = _leer_antecedentes(codigo_valido)
 
     # Modulo 5: Generar Conclusiones y Recomendaciones con Qwen3-1.7B local
     inicio = time.perf_counter()
@@ -115,7 +127,10 @@ def consultar_salud():
 def obtener_lista_informes():
     """Lista todos los informes registrados en PostgreSQL."""
     try:
-        return listar_informes()
+        return [
+            {**item, "generado": _ruta_guardada(item["codigo"]) is not None}
+            for item in listar_informes()
+        ]
     except psycopg.Error as exc:
         raise HTTPException(
             status_code=503,
@@ -148,12 +163,12 @@ def obtener_detalle_informe(codigo: str):
 
 
 @router.post("/informes/{codigo}/generar-ia", response_model=ResultadoGeneracionIA)
-def generar_informe_con_vista_previa(codigo: str):
+def generar_informe_con_vista_previa(codigo: str, plantilla: str | None = None):
     """
     Ejecuta el flujo completo con Qwen3-1.7B, guarda el .docx y devuelve la vista previa
     del cuerpo, Conclusiones y Recomendaciones junto con el enlace de descarga.
     """
-    codigo_valido, encabezado, cuerpo, secciones_ia, _, duracion = _ejecutar_flujo_completo(codigo)
+    codigo_valido, encabezado, cuerpo, secciones_ia, _, duracion = _ejecutar_flujo_completo(codigo, plantilla)
     return ResultadoGeneracionIA(
         codigo=codigo_valido,
         titulo=encabezado["titulo"],
@@ -168,6 +183,48 @@ def generar_informe_con_vista_previa(codigo: str):
     )
 
 
+def _ruta_guardada(codigo: str) -> Path | None:
+    ruta = (SALIDA_DIR / f"{codigo}.docx").resolve()
+    if ruta.parent == SALIDA_DIR.resolve() and ruta.is_file():
+        return ruta
+    return None
+
+
+@router.get("/informes/{codigo}/antecedentes", response_model=list[str])
+def consultar_antecedentes(codigo: str):
+    return _leer_antecedentes(obtener_detalle_informe(codigo)["codigo"])
+
+
+@router.get("/informes/{codigo}/vista", response_model=VistaDocumento)
+def visualizar_documento(codigo: str, plantilla: str | None = None):
+    """Lee el Word guardado o compone un borrador sin IA si se indica plantilla."""
+    encabezado = _preparar_encabezado(codigo, plantilla)
+    if plantilla is not None:
+        cuerpo = _leer_antecedentes(encabezado["codigo"])
+        try:
+            doc = renderizar_plantilla(
+                encabezado, cuerpo, ["Por generar"], ["Por generar"]
+            ).docx
+        except ErrorGeneracionDocumento as exc:
+            raise HTTPException(500, "No se pudo preparar la plantilla.") from exc
+    else:
+        ruta = _ruta_guardada(encabezado["codigo"])
+        if not ruta:
+            raise HTTPException(404, "No hay un documento guardado para este expediente.")
+        try:
+            doc = Document(ruta)
+        except (OSError, ValueError, BadZipFile, PackageNotFoundError, KeyError) as exc:
+            raise HTTPException(422, "No se pudo leer el archivo Word.") from exc
+
+    bloques = []
+    for elemento in doc.iter_inner_content():
+        if isinstance(elemento, Table):
+            bloques.append([[celda.text for celda in fila.cells] for fila in elemento.rows])
+        else:
+            bloques.append(elemento.text)
+    return VistaDocumento(bloques=bloques)
+
+
 @router.get("/informes/{codigo}/descargar")
 def descargar_informe_generado(codigo: str):
     """Descarga el archivo .docx previamente generado para el codigo indicado."""
@@ -176,8 +233,8 @@ def descargar_informe_generado(codigo: str):
     except CodigoInformeInvalidoError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    ruta_docx = (SALIDA_DIR / f"{codigo_valido}.docx").resolve()
-    if SALIDA_DIR.resolve() not in ruta_docx.parents or not ruta_docx.is_file():
+    ruta_docx = _ruta_guardada(codigo_valido)
+    if ruta_docx is None:
         raise HTTPException(
             status_code=404,
             detail=f"Aun no se ha generado el documento '{codigo_valido}.docx'.",

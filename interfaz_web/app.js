@@ -1,285 +1,726 @@
-const statusDbPill = document.getElementById("status-db-pill");
-const statusDbText = document.getElementById("status-db-text");
-const statusIaPill = document.getElementById("status-ia-pill");
-const statusIaText = document.getElementById("status-ia-text");
+"use strict";
 
-const searchForm = document.getElementById("search-form");
-const codigoInput = document.getElementById("codigo-input");
-const btnBuscar = document.getElementById("btn-buscar");
-const btnGenerar = document.getElementById("btn-generar");
-const btnRecargar = document.getElementById("btn-recargar");
+const $ = (id) => document.getElementById(id);
+const mobile = matchMedia("(max-width: 960px)");
+const states = {
+  LISTO: ["Listo", "Listos"],
+  PENDIENTE_TXT: ["Pendiente", "Pendientes"],
+  OBSERVADO: ["Observado", "Observados"],
+};
+const areas = {
+  Notarial: ["feather", "notarial"],
+  Civil: ["landmark", "civil"],
+  Familia: ["users-round", "familia"],
+  "Penal y Fiscal": ["gavel", "penal"],
+  "Administrativo y Laboral": ["briefcase-business", "laboral"],
+};
 
-const progressBox = document.getElementById("progress-box");
-const progressLabel = document.getElementById("progress-label");
-const progressTimer = document.getElementById("progress-timer");
-const feedbackBox = document.getElementById("feedback-box");
-const informesTbody = document.getElementById("informes-tbody");
+const compact = matchMedia("(max-width: 1240px)");
+const fullPlaceholder = $("query").placeholder;
 
-const previewEmpty = document.getElementById("preview-empty");
-const previewContent = document.getElementById("preview-content");
-const previewBadge = document.getElementById("preview-badge");
+function searchHint() {
+  $("query").placeholder = compact.matches ? "Nombre o código" : fullPlaceholder;
+}
+compact.addEventListener("change", searchHint);
+searchHint();
 
-const iaResultCard = document.getElementById("ia-result-card");
-const iaMetaSubtitle = document.getElementById("ia-meta-subtitle");
-const iaConclusionesList = document.getElementById("ia-conclusiones-list");
-const iaRecomendacionesList = document.getElementById("ia-recomendaciones-list");
-const btnDescargarDocx = document.getElementById("btn-descargar-docx");
+let records = [];
+let catalog = [];
+let results = [];
+let page = "cases";
+let statusFilter = "";
+let selected = "";
+let current = null;
+let format = "";
+let view = "summary";
+let draft = false;
+let loadingError = "";
+let detailRequest, viewRequest, toastTimer, generation;
 
-let codigoSeleccionado = "";
-let intervaloCronometro = null;
-
-function mostrarMensaje(tipo, texto) {
-  feedbackBox.className = `feedback ${tipo}`;
-  feedbackBox.textContent = texto;
+function node(tag, className, ...children) {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.append(...children);
+  return element;
 }
 
-function ocultarMensaje() {
-  feedbackBox.className = "feedback hidden";
-  feedbackBox.textContent = "";
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS(svg.namespaceURI, "use");
+  svg.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", "/static/assets/icons.svg#" + name);
+  svg.append(use);
+  return svg;
+}
+document.querySelectorAll("[data-icon]").forEach((i) => i.replaceWith(icon(i.dataset.icon)));
+
+function button(label, action, style = "", symbol = "") {
+  const btn = node("button", style, label);
+  btn.onclick = action;
+  if (symbol) btn.prepend(icon(symbol));
+  return btn;
 }
 
-function iniciarProgreso(codigo) {
-  let segundos = 0;
-  progressLabel.textContent = `Redactando Conclusiones y Recomendaciones para ${codigo} con Qwen3-1.7B...`;
-  progressTimer.textContent = "0 s";
-  progressBox.classList.remove("hidden");
-
-  intervaloCronometro = setInterval(() => {
-    segundos += 1;
-    progressTimer.textContent = `${segundos} s`;
-  }, 1000);
+function iconButton(label, name, action) {
+  const btn = button("", action, "", name);
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
+  return btn;
 }
 
-function detenerProgreso() {
-  if (intervaloCronometro) {
-    clearInterval(intervaloCronometro);
-    intervaloCronometro = null;
+function tile(area) {
+  const [symbol, color] = areas[area] || ["file-text", ""];
+  return node("span", "tile " + color, icon(symbol));
+}
+
+function empty(text, symbol = "folder-search") {
+  const graphic = icon(symbol);
+  if (symbol === "loader-circle") graphic.classList.add("spin");
+  return node("div", "empty", graphic, text);
+}
+
+function toast(message) {
+  clearTimeout(toastTimer);
+  $("toast").textContent = message;
+  $("toast").hidden = false;
+  toastTimer = setTimeout(() => {
+    $("toast").hidden = true;
+  }, 3800);
+}
+
+function modal(title, ...body) {
+  $("modal-title").textContent = title;
+  $("modal-body").replaceChildren(...body);
+  $("modal").showModal();
+}
+$("close").onclick = () => $("modal").close();
+
+async function api(path, options) {
+  const response = await fetch("/api/" + path, options);
+  const data = await response.json().catch(() => null);
+  if (response.status === 503) throw new Error("No se pudo consultar la base de datos. Vuelve a actualizar.");
+  if (response.status === 502)
+    throw new Error("La IA local no respondió. Comprueba Ollama y vuelve a intentarlo.");
+  if (!response.ok || data == null) {
+    throw new Error(typeof data?.detail === "string" ? data.detail : "No se pudo completar la solicitud.");
   }
-  progressBox.classList.add("hidden");
+  return data;
 }
 
-async function verificarSalud() {
-  try {
-    const res = await fetch("/api/salud");
-    const data = await res.json();
+function errorMessage(error) {
+  return error instanceof TypeError ? "No hay conexión con el servidor. Vuelve a intentarlo." : error.message;
+}
 
-    if (res.ok && data.postgresql === "conectado") {
-      statusDbPill.className = "status-pill status-ok";
-      statusDbText.textContent = "PostgreSQL conectado";
-    } else {
-      statusDbPill.className = "status-pill status-error";
-      statusDbText.textContent = "PostgreSQL sin conexion";
-    }
-
-    if (res.ok && data.ollama === "disponible") {
-      statusIaPill.className = "status-pill status-ok";
-      statusIaText.textContent = `${data.modelo_ia} disponible`;
-    } else {
-      statusIaPill.className = "status-pill status-error";
-      statusIaText.textContent = `${data.modelo_ia}: ${data.ollama || "sin conexion"}`;
-    }
-  } catch {
-    statusDbPill.className = "status-pill status-error";
-    statusDbText.textContent = "Servidor inactivo";
-    statusIaPill.className = "status-pill status-error";
-    statusIaText.textContent = "IA no disponible";
+async function health() {
+  const data = await api("salud").catch(() => null);
+  for (const [id, label, ok, info] of [
+    ["db", "Base de datos", data?.postgresql === "conectado", "PostgreSQL"],
+    ["ai", "IA local", data?.ollama === "disponible", data?.modelo_ia || "Ollama"],
+  ]) {
+    $(id).className = ok ? "ok" : "offline";
+    $(id).textContent = label + (ok ? "" : " sin conexión");
+    $(id).title =
+      info + (ok ? " disponible" : " · " + (data?.[id === "db" ? "postgresql" : "ollama"] || "sin conexión"));
+    $(id).setAttribute("aria-label", $(id).title);
   }
 }
 
-async function cargarListado() {
-  informesTbody.innerHTML =
-    '<tr><td colspan="5" class="table-empty">Cargando registros...</td></tr>';
+$("help").onclick = () => {
+  const docs = node("a", "", "Documentación de la API", icon("external-link"));
+  docs.href = "/docs";
+  docs.target = "_blank";
+  modal(
+    "Ayuda del despacho",
+    node(
+      "p",
+      "",
+      "Busca por nombre, código, número de expediente, abogado o sede. Pulsa / para buscar y Enter para abrir el primer resultado.",
+    ),
+    node(
+      "p",
+      "",
+      "En Vista previa puedes leer el Word guardado o revisar el borrador de la plantilla. Pulsa Esc para salir del visor ampliado.",
+    ),
+    node("p", "", "Revisa las conclusiones y recomendaciones de la IA antes de usar el documento."),
+    node("p", "", $("db").title, node("br", ""), $("ai").title),
+    docs,
+  );
+};
 
-  try {
-    const res = await fetch("/api/informes");
-    const data = await res.json();
+function setOptions(id, field, label) {
+  const select = $(id);
+  const previous = select.value;
+  const values = [...new Set(records.map((r) => r[field]))].sort();
+  select.replaceChildren(new Option(label, ""), ...values.map((v) => new Option(v, v)));
+  select.value = values.includes(previous) ? previous : "";
+}
 
-    if (!res.ok) {
-      throw new Error(data.detail || "No se pudo consultar PostgreSQL.");
-    }
+async function load(refresh = false) {
+  $("refresh").disabled = true;
+  const services = health();
+  $("list").replaceChildren(empty("Consultando el registro…", "loader-circle"));
+  loadingError = "";
+  const [items, templates] = await Promise.allSettled([api("informes"), api("plantillas")]);
+  records = items.value || [];
+  catalog = templates.value || [];
+  if (items.status === "rejected") loadingError = errorMessage(items.reason);
+  else if (templates.status === "rejected") toast("No se pudo cargar el catálogo de plantillas.");
+  setOptions("area", "area", "Todas");
+  setOptions("location", "sede", "Todas");
+  renderGallery();
+  filter(true);
+  await services;
+  $("refresh").disabled = false;
+  if (refresh && !loadingError && catalog.length) toast("Registro actualizado");
+}
+$("refresh").onclick = () => load(true);
 
-    if (!data.length) {
-      informesTbody.innerHTML =
-        '<tr><td colspan="5" class="table-empty">No hay informes registrados.</td></tr>';
-      return;
-    }
+function normalize(value) {
+  return value
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
 
-    informesTbody.innerHTML = "";
-    data.forEach((item) => {
-      const tr = document.createElement("tr");
-      tr.dataset.codigo = item.codigo;
-      if (item.codigo === codigoSeleccionado) {
-        tr.classList.add("selected");
-      }
+function toggleFilters(open) {
+  $("filters").hidden = !open;
+  $("filter").setAttribute("aria-expanded", open);
+}
+$("filter").onclick = () => toggleFilters($("filters").hidden);
 
-      const badgeClass = item.estado === "LISTO" ? "badge-ok" : "badge-warn";
-      tr.innerHTML = `
-        <td class="mono"><strong>${item.codigo}</strong></td>
-        <td>
-          ${item.area}
-          <span class="sub-cell mono">${item.plantilla}</span>
-        </td>
-        <td>${item.sede}</td>
-        <td>${item.solicitante}</td>
-        <td><span class="badge ${badgeClass}">${item.estado}</span></td>
-      `;
+function resetFilters() {
+  statusFilter = "";
+  $("query").value = $("location").value = $("area").value = "";
+  $("order").value = "codigo";
+  toggleFilters(false);
+}
 
-      tr.addEventListener("click", () => {
-        codigoInput.value = item.codigo;
-        consultarEncabezado(item.codigo);
-      });
+function clearSearch() {
+  resetFilters();
+  filter();
+  $("query").focus();
+}
 
-      informesTbody.appendChild(tr);
+function renderStates(items) {
+  const focused = document.activeElement.dataset.state;
+  const labels = { "": "Todos" };
+  for (const [key, names] of Object.entries(states)) labels[key] = names[1];
+  for (const item of items) labels[item.estado] ??= item.estado.toLowerCase();
+  if (!(statusFilter in labels)) statusFilter = "";
+  $("states").replaceChildren();
+  for (const [key, label] of Object.entries(labels)) {
+    const count = key ? items.filter((r) => r.estado === key).length : items.length;
+    const btn = button(label, () => {
+      statusFilter = key;
+      filter();
     });
+    btn.append(node("span", "", String(count)));
+    btn.dataset.state = key;
+    btn.setAttribute("aria-pressed", statusFilter === key);
+    $("states").append(btn);
+    if (key === focused) btn.focus({ preventScroll: true });
+  }
+}
+
+function filter(force = false) {
+  if (page === "templates") {
+    $("total").textContent = catalog.length;
+    return;
+  }
+  const terms = $("query").value.trim().split(/\s+/).map(normalize);
+  const items = records.filter((r) => {
+    if (page === "documents" && !r.generado) return false;
+    if ($("area").value && r.area !== $("area").value) return false;
+    if ($("location").value && r.sede !== $("location").value) return false;
+    const fields = [
+      r.codigo,
+      r.expediente,
+      r.solicitante,
+      r.sede,
+      r.area,
+      r.titulo,
+      r.responsable,
+      r.plantilla,
+    ].map(normalize);
+    return terms.every((term) => fields.some((v) => v.includes(term)));
+  });
+  $("filter").classList.toggle(
+    "active",
+    Boolean($("area").value || $("location").value || $("order").value !== "codigo"),
+  );
+  renderStates(items);
+  results = items.filter((r) => !statusFilter || r.estado === statusFilter);
+  if ($("order").value === "solicitante")
+    results.sort((a, b) => a.solicitante.localeCompare(b.solicitante, "es"));
+  if ($("order").value === "fecha") {
+    const date = (r) => r.fecha_emision.split("/").reverse().join("");
+    results.sort((a, b) => date(b).localeCompare(date(a)));
+  }
+  $("total").textContent = results.length;
+  $("result-count").textContent = results.length + " resultados";
+  $("list").replaceChildren(...results.map(recordButton));
+  $("list").scrollTop = 0;
+  if (!results.length) {
+    const message =
+      loadingError ||
+      (page === "documents" && !records.some((r) => r.generado)
+        ? "Aún no hay documentos generados."
+        : "No se encontraron expedientes.");
+    const box = empty(message);
+    if (loadingError) box.append(button("Reintentar", () => load(), "link"));
+    else if (records.length)
+      box.append(button("Ver todos los expedientes", () => changePage("cases"), "link"));
+    $("list").append(box);
+    $("workspace").classList.remove("show-file");
+    selectRecord("");
+    return;
+  }
+  if (force || !results.some((r) => r.codigo === selected)) {
+    selectRecord(results.find((r) => r.codigo === selected)?.codigo || results[0].codigo);
+  }
+}
+
+function recordButton(r) {
+  const sub = node("small", "", r.codigo, node("span", "", "·"), r.area);
+  const text = node("span", "row-text", node("strong", "", r.solicitante), sub);
+  const badge = node("span", "badge " + r.estado, states[r.estado]?.[0] || r.estado);
+  const row = button("", () => openRecord(r.codigo), "row");
+  row.append(tile(r.area), text, badge, icon("chevron-right"));
+  row.dataset.code = r.codigo;
+  row.title = r.solicitante + " · " + r.titulo;
+  if (r.codigo === selected) row.setAttribute("aria-current", "true");
+  return row;
+}
+
+$("reset").onclick = clearSearch;
+$("query").oninput = () => filter();
+for (const id of ["area", "location", "order"]) $(id).onchange = () => filter();
+$("query").onkeydown = (event) => {
+  if (event.key === "Enter" && results.length) openRecord(results[0].codigo);
+  if (event.key === "ArrowDown") $("list").querySelector(".row")?.focus();
+};
+
+function openRecord(code) {
+  if (code !== selected || !current) selectRecord(code);
+  $("workspace").classList.add("show-file");
+  if (mobile.matches) {
+    $("back").focus();
+    window.scrollTo(0, 0);
+  }
+}
+
+function goBack() {
+  $("workspace").classList.remove("show-file");
+  $("list").querySelector("[aria-current]")?.focus();
+}
+$("back").onclick = goBack;
+
+function changePage(next, area = "") {
+  page = next;
+  const gallery = page === "templates";
+  $("gallery").hidden = !gallery;
+  $("workspace").hidden = gallery;
+  $("workspace").classList.remove("show-file");
+  document.querySelectorAll("nav button").forEach((btn) => {
+    if (btn.dataset.page === page) {
+      btn.setAttribute("aria-current", "page");
+      $("heading").textContent = btn.textContent;
+      document.title = btn.textContent + " · El Magistrado";
+    } else btn.removeAttribute("aria-current");
+  });
+  resetFilters();
+  if (area) {
+    $("area").value = area;
+    toggleFilters(true);
+  }
+  detailRequest?.abort();
+  viewRequest?.abort();
+  current = null;
+  selected = "";
+  filter(true);
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("nav button").forEach((btn) => (btn.onclick = () => changePage(btn.dataset.page)));
+
+function renderGallery() {
+  $("gallery").replaceChildren(
+    ...catalog.map((template) => {
+      const show = button("Ver expedientes", () => changePage("cases", template.area), "link");
+      show.append(icon("chevron-right"));
+      show.disabled = !records.some((record) => record.area === template.area);
+      if (show.disabled) show.textContent = "Sin expedientes asociados";
+      return node(
+        "article",
+        "template card",
+        tile(template.area),
+        node("h2", "", template.area),
+        node("p", "", template.descripcion),
+        node("small", "", template.plantilla),
+        show,
+      );
+    }),
+  );
+  if (!catalog.length) $("gallery").append(empty("No hay plantillas disponibles. Actualiza el catálogo."));
+}
+
+async function selectRecord(code) {
+  detailRequest?.abort();
+  viewRequest?.abort();
+  detailRequest = new AbortController();
+  const { signal } = detailRequest;
+  selected = code;
+  current = null;
+  $("list")
+    .querySelectorAll(".row")
+    .forEach((row) => {
+      if (row.dataset.code === code) row.setAttribute("aria-current", "true");
+      else row.removeAttribute("aria-current");
+    });
+  $("file").hidden = true;
+  $("empty").hidden = false;
+  if (!code) {
+    $("empty").replaceChildren(icon("folders"), "Selecciona un expediente para ver su ficha.");
+    return;
+  }
+  $("empty").textContent = "Abriendo expediente…";
+  try {
+    const data = await api("informes/" + encodeURIComponent(code), { signal });
+    if (signal.aborted) return;
+    const record = records.find((r) => r.codigo === code);
+    current = { ...data, generado: record.generado };
+    format = current.plantilla;
+    draft = !current.generado;
+    $("code").textContent = code;
+    $("specialty").textContent = current.area;
+    $("title").textContent = current.titulo;
+    $("city").textContent = current.sede;
+    $("date").textContent = current.fecha_emision;
+    $("download").href = "/api/" + endpoint("descargar");
+    $("download").download = code + ".docx";
+    $("empty").hidden = true;
+    $("file").hidden = false;
+    $("file")
+      .getAnimations()
+      .forEach((animation) => animation.cancel());
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      $("file").animate(
+        [
+          { opacity: 0.5, transform: "translateY(5px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 210 },
+      );
+    }
+    updateActions();
+    showView(page === "documents" ? "preview" : "summary");
   } catch (err) {
-    informesTbody.innerHTML = `<tr><td colspan="5" class="table-empty">${err.message}</td></tr>`;
+    if (!signal.aborted)
+      $("empty").replaceChildren(
+        errorMessage(err),
+        button("Reintentar", () => selectRecord(code), "link"),
+      );
   }
 }
 
-function marcarFilaSeleccionada(codigo) {
-  codigoSeleccionado = codigo;
-  document.querySelectorAll("#informes-tbody tr").forEach((tr) => {
-    tr.classList.toggle("selected", tr.dataset.codigo === codigo);
-  });
+function endpoint(action) {
+  return "informes/" + encodeURIComponent(selected) + "/" + action;
 }
 
-function renderizarVistaPrevia(data) {
-  previewEmpty.classList.add("hidden");
-  previewContent.classList.remove("hidden");
-
-  const badgeClass = data.estado === "LISTO" ? "badge-ok" : "badge-warn";
-  previewBadge.className = `badge ${badgeClass}`;
-  previewBadge.textContent = data.estado;
-
-  document.getElementById("p-titulo").textContent = data.titulo;
-  document.getElementById("p-codigo").textContent = data.codigo;
-  document.getElementById("p-expediente").textContent = data.expediente;
-  document.getElementById("p-area").textContent = data.area;
-  document.getElementById("p-plantilla").textContent = data.plantilla;
-  document.getElementById("p-sede").textContent = `${data.sede} (${data.provincia})`;
-  document.getElementById("p-fecha").textContent = data.fecha_emision;
-  document.getElementById("p-solicitante").textContent =
-    `${data.solicitante} — DNI N.° ${data.solicitante_dni}`;
-  document.getElementById("p-domicilio").textContent =
-    `${data.solicitante_domicilio} | Procesal: ${data.domicilio_procesal} (SINOE: ${data.casilla_sinoe})`;
-  document.getElementById("p-responsable").textContent =
-    `${data.responsable} — ${data.responsable_cargo} (${data.registro_icap})`;
-  document.getElementById("p-objeto").textContent = data.objeto;
+function field(symbol, name, value, extra = "", full = false) {
+  const term = node("dt", "", icon(symbol), name);
+  const info = node("dd", "", value);
+  if (extra) info.append(node("small", "", extra));
+  return node("div", full ? "wide" : "", term, info);
 }
 
-function renderizarResultadoIA(data) {
-  iaMetaSubtitle.textContent =
-    `Expediente ${data.codigo} (${data.area} · ${data.plantilla}) · Modelo ${data.modelo_ia} · ${data.tiempo_segundos} s`;
-
-  iaConclusionesList.innerHTML = "";
-  data.conclusiones.forEach((item) => {
-    const li = document.createElement("li");
-    li.textContent = item;
-    iaConclusionesList.appendChild(li);
-  });
-
-  iaRecomendacionesList.innerHTML = "";
-  data.recomendaciones.forEach((item) => {
-    const li = document.createElement("li");
-    li.textContent = item;
-    iaRecomendacionesList.appendChild(li);
-  });
-
-  btnDescargarDocx.href = data.url_descarga;
-  btnDescargarDocx.download = `${data.codigo}.docx`;
-  iaResultCard.classList.remove("hidden");
-  iaResultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+function summary(r) {
+  const main = node(
+    "dl",
+    "",
+    field("user-round", "Solicitante", r.solicitante, "DNI " + r.solicitante_dni),
+    field("hash", "Expediente / Kardex", r.expediente),
+    field("briefcase-business", "Abogado responsable", r.responsable, r.registro_icap),
+    field("landmark", "Sede judicial", r.sede, "Provincia de " + r.provincia),
+    field("file-text", "Objeto del informe", r.objeto, "", true),
+  );
+  const more = node(
+    "details",
+    "",
+    node("summary", "", "Datos adicionales", icon("chevron-down")),
+    node(
+      "dl",
+      "",
+      field("map-pin", "Domicilio real", r.solicitante_domicilio),
+      field("mail", "Domicilio procesal", r.domicilio_procesal, "Casilla SINOE " + r.casilla_sinoe),
+      field("building-2", "Entidad", r.entidad),
+      field("contact-round", "Cargo", r.responsable_cargo),
+      field("layout-template", "Plantilla asignada", r.plantilla),
+    ),
+  );
+  more.ontoggle = () => {
+    if (more.open) more.scrollIntoView({ block: "nearest" });
+  };
+  return node("div", "summary", main, more);
 }
 
-async function consultarEncabezado(codigoRaw) {
-  const codigo = codigoRaw.trim().toUpperCase();
-  if (!codigo) {
-    mostrarMensaje("info", "Ingresa un codigo de informe para consultar.");
-    return;
-  }
-
-  ocultarMensaje();
-  iaResultCard.classList.add("hidden");
-  btnBuscar.disabled = true;
-
-  try {
-    const res = await fetch(`/api/informes/${encodeURIComponent(codigo)}`);
-    const data = await res.json();
-
-    if (!res.ok) {
-      previewContent.classList.add("hidden");
-      previewEmpty.classList.remove("hidden");
-      previewBadge.className = "badge badge-neutral";
-      previewBadge.textContent = `HTTP ${res.status}`;
-      marcarFilaSeleccionada("");
-      mostrarMensaje("error", `Error HTTP ${res.status}: ${data.detail}`);
-      return;
+function preview(blocks) {
+  const paper = node("div", "paper");
+  for (const block of blocks) {
+    if (Array.isArray(block)) {
+      const table = node("table", "");
+      for (const cells of block) table.append(node("tr", "", ...cells.map((cell) => node("td", "", cell))));
+      paper.append(table);
+    } else {
+      paper.append(node(/^I{1,3}\. /.test(block) ? "h3" : "p", "", block));
     }
-
-    marcarFilaSeleccionada(data.codigo);
-    renderizarVistaPrevia(data);
-    mostrarMensaje(
-      "success",
-      `Ficha cargada desde PostgreSQL. Plantilla asignada: ${data.plantilla}.`
+  }
+  let size = 14;
+  function zoom(step) {
+    size = Math.min(26, Math.max(12, size + step));
+    paper.style.fontSize = size + "px";
+  }
+  const tools = node("div", "preview-tools", node("span", "", draft ? "Borrador" : "Word guardado"));
+  if (current.generado) {
+    tools.append(
+      button(
+        draft ? "Ver guardado" : "Ver borrador",
+        () => {
+          draft = !draft;
+          showView("preview");
+        },
+        "link",
+      ),
     );
-  } catch {
-    mostrarMensaje("error", "No se pudo conectar con el servidor FastAPI.");
-  } finally {
-    btnBuscar.disabled = false;
+  }
+  const conclusions = [...paper.querySelectorAll("h3")].find((el) => el.textContent.startsWith("II."));
+  if (!draft && conclusions) {
+    tools.append(
+      button(
+        "Conclusiones",
+        () => {
+          conclusions.style.scrollMarginTop = tools.offsetHeight + 12 + "px";
+          conclusions.scrollIntoView({ block: "start" });
+        },
+        "link",
+      ),
+    );
+  }
+  tools.append(
+    iconButton("Reducir texto", "zoom-out", () => zoom(-2)),
+    iconButton("Ampliar texto", "zoom-in", () => zoom(2)),
+  );
+  return node("div", "preview", tools, paper);
+}
+
+async function showView(next) {
+  viewRequest?.abort();
+  viewRequest = new AbortController();
+  const { signal } = viewRequest;
+  view = next;
+  $("download").hidden = !current.generado || (view === "preview" && draft);
+  document
+    .querySelectorAll("[data-view]")
+    .forEach((btn) => btn.setAttribute("aria-pressed", btn.dataset.view === view));
+  const panel = $("content");
+  panel.scrollTop = 0;
+  if (view === "summary") {
+    panel.replaceChildren(summary(current));
+    return;
+  }
+  panel.replaceChildren(empty("Cargando…", "loader-circle"));
+  const facts = view === "facts";
+  const path = facts
+    ? endpoint("antecedentes")
+    : endpoint("vista") + (draft ? "?plantilla=" + encodeURIComponent(format) : "");
+  try {
+    const data = await api(path, { signal, cache: "no-store" });
+    if (signal.aborted) return;
+    panel.replaceChildren(
+      facts
+        ? node("div", "facts", node("h3", "", "Antecedentes"), ...data.map((text) => node("p", "", text)))
+        : preview(data.bloques),
+    );
+  } catch (err) {
+    if (signal.aborted) return;
+    const box = empty(errorMessage(err), "circle-alert");
+    box.append(button("Reintentar", () => showView(view), "link"));
+    if (!facts && current.generado)
+      box.append(
+        button(
+          draft ? "Ver guardado" : "Ver borrador",
+          () => {
+            draft = !draft;
+            showView("preview");
+          },
+          "link",
+        ),
+      );
+    panel.replaceChildren(box);
   }
 }
 
-async function generarInformeConIA() {
-  const codigo = codigoInput.value.trim().toUpperCase();
-  if (!codigo) {
-    mostrarMensaje("info", "Ingresa o selecciona un codigo de informe antes de generar.");
-    return;
+document.querySelectorAll("[data-view]").forEach((btn) => (btn.onclick = () => showView(btn.dataset.view)));
+function expand() {
+  const expanded = document.body.classList.toggle("expanded");
+  $("workspace").classList.add("show-file");
+  $("expand").title = expanded ? "Reducir" : "Ampliar";
+  $("expand").setAttribute("aria-label", $("expand").title);
+  $("expand").replaceChildren(icon(expanded ? "minimize-2" : "maximize-2"));
+  $("expand").focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+$("expand").onclick = expand;
+document.addEventListener("keydown", (e) => {
+  if ($("modal").open || e.altKey || e.ctrlKey || e.metaKey) return;
+  const expanded = document.body.classList.contains("expanded");
+  if (e.key === "Escape") {
+    if (expanded) expand();
+    else if (mobile.matches && $("workspace").classList.contains("show-file")) goBack();
   }
+  if (e.key === "/" && e.target !== $("query") && page !== "templates" && !expanded) {
+    e.preventDefault();
+    if (mobile.matches) goBack();
+    $("query").focus();
+  }
+});
 
-  btnBuscar.disabled = true;
-  btnGenerar.disabled = true;
-  btnGenerar.textContent = "Generando con IA...";
-  ocultarMensaje();
-  iaResultCard.classList.add("hidden");
-  iniciarProgreso(codigo);
+function formatName() {
+  return catalog.find((t) => t.plantilla === format)?.area || current.area;
+}
 
-  try {
-    const res = await fetch(`/api/informes/${encodeURIComponent(codigo)}/generar-ia`, {
-      method: "POST",
+$("choose").onclick = () => {
+  const options = node("div", "");
+  options.id = "options";
+  for (const item of catalog) {
+    const option = button("", () => {
+      format = item.plantilla;
+      draft = true;
+      $("modal").close();
+      updateActions();
+      showView("preview");
+      if (mobile.matches && !document.body.classList.contains("expanded")) $("tabs").scrollIntoView();
     });
-    const data = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-      const detalle = data.detail || "No se pudo generar el documento.";
-      mostrarMensaje("error", `Error HTTP ${res.status}: ${detalle}`);
-      return;
-    }
-
-    renderizarResultadoIA(data);
-    mostrarMensaje(
-      "success",
-      `Documento '${data.codigo}.docx' generado con ${data.modelo_ia} en ${data.tiempo_segundos} s. Ya puedes revisarlo o descargarlo.`
+    const assigned = item.plantilla === current.plantilla ? " · Asignada" : "";
+    option.append(
+      tile(item.area),
+      node("span", "option-text", item.area + assigned, node("small", "", item.plantilla)),
     );
-  } catch {
-    mostrarMensaje("error", "Error de red al comunicarse con el servidor FastAPI.");
-  } finally {
-    detenerProgreso();
-    btnBuscar.disabled = false;
-    btnGenerar.disabled = false;
-    btnGenerar.textContent = "Generar informe con IA (.docx)";
+    option.setAttribute("aria-pressed", item.plantilla === format);
+    if (item.plantilla === format) option.append(icon("check"));
+    options.append(option);
+  }
+  modal(
+    "Seleccionar plantilla",
+    node(
+      "p",
+      "",
+      "Revisa el borrador antes de generar el informe. La selección solo se aplica a este documento.",
+    ),
+    options,
+  );
+};
+
+function notice(text = "", style = "") {
+  $("notice").hidden = !text;
+  $("notice").className = style;
+  $("notice").textContent = text;
+}
+
+function updateActions() {
+  if (!current) return;
+  $("format").textContent = formatName();
+  $("choose").disabled = !catalog.length || generation?.code === selected;
+  $("choose").title = catalog.length ? "Seleccionar plantilla" : "Catálogo no disponible";
+  $("generate").disabled = Boolean(generation);
+  $("generate").replaceChildren(
+    icon(generation ? "loader-circle" : "sparkles"),
+    generation ? "Generando…" : "Generar con IA",
+  );
+  if (generation) {
+    $("generate").firstChild.classList.add("spin");
+    showProgress();
+  } else if (format !== current.plantilla) {
+    notice("La plantilla es de otra especialidad. Revisa el marco normativo del borrador.");
+  } else {
+    notice();
   }
 }
 
-searchForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  consultarEncabezado(codigoInput.value);
-});
+function showProgress() {
+  const seconds = Math.floor((Date.now() - generation.start) / 1000);
+  notice("Redactando " + generation.code + " con IA · " + seconds + " s", "busy");
+}
 
-btnGenerar.addEventListener("click", generarInformeConIA);
-btnRecargar.addEventListener("click", () => {
-  verificarSalud();
-  cargarListado();
-});
+$("generate").onclick = () => {
+  if (generation || !current) return;
+  if (!current.generado && format === current.plantilla) return generate();
+  const copy = [node("p", "", "Se generará " + selected + " con la plantilla " + formatName() + ".")];
+  if (format !== current.plantilla)
+    copy.push(
+      node(
+        "p",
+        "",
+        "La especialidad del expediente es " +
+          current.area +
+          ". Este formato cambia el marco normativo del documento. Verifica que corresponda al caso.",
+      ),
+    );
+  if (current.generado)
+    copy.push(
+      node(
+        "p",
+        "",
+        "El nuevo Word reemplazará al guardado. Descarga una copia antes de continuar si deseas conservarlo.",
+      ),
+    );
+  const cancel = button("Cancelar", () => $("modal").close(), "outline");
+  const confirm = button(
+    current.generado ? "Reemplazar Word" : "Generar",
+    () => {
+      $("modal").close();
+      generate();
+    },
+    "confirm",
+  );
+  modal("Confirmar generación", ...copy, node("div", "confirm-buttons", cancel, confirm));
+  cancel.focus();
+};
 
-verificarSalud();
-cargarListado();
+async function generate() {
+  const code = selected;
+  const path = endpoint("generar-ia") + "?plantilla=" + encodeURIComponent(format);
+  generation = { code, start: Date.now() };
+  updateActions();
+  const timer = setInterval(showProgress, 1000);
+  let result, failure;
+  try {
+    result = await api(path, { method: "POST" });
+  } catch (err) {
+    failure = errorMessage(err);
+  } finally {
+    clearInterval(timer);
+    generation = null;
+    updateActions();
+  }
+  if (failure) {
+    if (current && code === selected && (!mobile.matches || $("workspace").classList.contains("show-file")))
+      notice(failure, "error");
+    else toast(code + " · " + failure);
+    return;
+  }
+  const record = records.find((r) => r.codigo === code);
+  if (record) record.generado = true;
+  if (page === "documents") filter();
+  if (current && code === selected) {
+    current.generado = true;
+    draft = false;
+    updateActions();
+    showView("preview");
+    if (mobile.matches && page !== "templates" && $("workspace").classList.contains("show-file"))
+      $("tabs").scrollIntoView();
+  }
+  toast(code + " generado con " + result.modelo_ia + " en " + result.tiempo_segundos + " s");
+}
+
+load();
