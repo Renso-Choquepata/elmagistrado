@@ -59,3 +59,34 @@ def leer_cuerpo_txt(codigo: str, carpeta_textos: Path = TEXTOS_DIR) -> list[str]
     contenido_normalizado = contenido.replace("\r\n", "\n").replace("\r", "\n")
     parrafos = [linea.strip() for linea in contenido_normalizado.split("\n") if linea.strip()]
     return parrafos
+
+
+def guardar_cuerpo_txt(
+    codigo: str,
+    contenido: str,
+    carpeta_textos: Path = TEXTOS_DIR,
+) -> Path:
+    """
+    Valida y guarda los antecedentes del informe en <codigo>.txt usando UTF-8.
+    """
+    codigo_valido = validar_codigo(codigo)
+    texto_limpio = contenido.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not texto_limpio:
+        raise ArchivoVacioError(
+            "Los antecedentes del caso no pueden estar vacios."
+        )
+
+    parrafos = [linea.strip() for linea in texto_limpio.split("\n") if linea.strip()]
+    if not parrafos:
+        raise ArchivoVacioError(
+            "Los antecedentes del caso no pueden estar vacios."
+        )
+
+    carpeta_textos.mkdir(parents=True, exist_ok=True)
+    directorio_base = carpeta_textos.resolve()
+    ruta_archivo = (directorio_base / f"{codigo_valido}.txt").resolve()
+    if directorio_base not in ruta_archivo.parents:
+        raise CodigoInformeInvalidoError(f"El codigo '{codigo}' produce una ruta invalida.")
+
+    ruta_archivo.write_text("\n\n".join(parrafos) + "\n", encoding="utf-8")
+    return ruta_archivo

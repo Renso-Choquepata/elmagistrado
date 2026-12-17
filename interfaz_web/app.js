@@ -24,8 +24,127 @@ function searchHint() {
 compact.addEventListener("change", searchHint);
 searchHint();
 
+const SESSION_KEY = "elmagistrado_session";
+const TEMPLATE_META = {
+  Notarial: {
+    expLabel: "Registro / Kardex",
+    expPlaceholder: "Ej. NOT-2026-00315",
+    marco: "D.L. N.° 1049 (Ley del Notariado), Ley N.° 26662 y Código Civil",
+    tituloPlaceholder: "Ej. Informe Jurídico sobre Compraventa de Inmueble Urbano",
+    objetoPlaceholder: "Ej. Formalización de minuta de compraventa e inscripción en SUNARP",
+    antecedentesPlaceholder:
+      "PRIMERO.- Indique el hecho principal y la documentación registral o notarial...\n\nSEGUNDO.- Precise el requerimiento notarial y la verificación de anexos...",
+    ejemplo: {
+      expediente: "NOT-2026-00318",
+      sede: "Puno",
+      titulo: "Informe Jurídico sobre Rectificación de Partida Notarial",
+      objeto: "Tramitación de rectificación administrativa y notarial de partida de nacimiento",
+      solicitante: "Rosa Elena Quispe Mamani",
+      dni: "45218934",
+      domicilio: "Jr. Deza N.° 412, Cercado, Puno",
+      domProc: "Jr. Puno N.° 518, Puno",
+      sinoe: "18420",
+      antecedentes:
+        "PRIMERO.- La solicitante acredita mediante copia certificada emitida por RENIEC que existe un error material en el apellido materno consignado en su partida de nacimiento.\n\nSEGUNDO.- Se ha verificado la concordancia con las partidas de sus progenitores y su Documento Nacional de Identidad vigente, resultando procedente el trámite no contencioso notarial conforme a la Ley N.° 26662 y el D.L. N.° 1049.",
+    },
+  },
+  Civil: {
+    expLabel: "Expediente judicial",
+    expPlaceholder: "Ej. 00512-2026-0-2111-JR-CI-01",
+    marco: "Código Civil y Código Procesal Civil del Perú",
+    tituloPlaceholder: "Ej. Informe Procesal sobre Cumplimiento de Contrato",
+    objetoPlaceholder: "Ej. Exigencia judicial de cumplimiento contractual e indemnización",
+    antecedentesPlaceholder:
+      "PRIMERO.- Describa la relación contractual o patrimonial y los medios probatorios...\n\nSEGUNDO.- Detalle el incumplimiento acreditado y requerimientos previos...",
+    ejemplo: {
+      expediente: "00725-2026-0-2111-JR-CI-02",
+      sede: "Juliaca",
+      titulo: "Informe Procesal sobre Cumplimiento de Contrato de Obra",
+      objeto: "Exigencia judicial de cumplimiento contractual e indemnización por mora",
+      solicitante: "Marco Antonio Flores Condori",
+      dni: "46821045",
+      domicilio: "Jr. Mariano Núñez N.° 630, Juliaca",
+      domProc: "Jr. 9 de Octubre N.° 412, Juliaca",
+      sinoe: "58910",
+      antecedentes:
+        "PRIMERO.- Con fecha 15 de enero de 2026 se suscribió contrato privado de ejecución de obra civil en la ciudad de Juliaca con plazo de entrega vencido al 30 de marzo de 2026.\n\nSEGUNDO.- Pese a las cartas notariales de requerimiento cursadas conforme al Código Civil, persiste el incumplimiento acreditado mediante acta de constatación notarial.",
+    },
+  },
+  Familia: {
+    expLabel: "Expediente de familia",
+    expPlaceholder: "Ej. 00210-2026-0-2102-JP-FC-01",
+    marco: "Código Civil (Libro III) y Código de los Niños y Adolescentes",
+    tituloPlaceholder: "Ej. Informe Jurídico de Demanda de Tenencia y Régimen de Visitas",
+    objetoPlaceholder: "Ej. Determinación de tenencia y régimen de visitas en favor de menor",
+    antecedentesPlaceholder:
+      "PRIMERO.- Consigne el vínculo familiar acreditado con partidas y situación del menor...\n\nSEGUNDO.- Exponga las necesidades del menor y medios probatorios...",
+    ejemplo: {
+      expediente: "00284-2026-0-2102-JP-FC-01",
+      sede: "Azangaro",
+      titulo: "Informe Jurídico sobre Aumento de Pensión de Alimentos",
+      objeto: "Incremento de pensión alimenticia mensual por mayores necesidades escolares",
+      solicitante: "Gladys Marleny Mamani Choque",
+      dni: "44129876",
+      domicilio: "Jr. Vilcapaza N.° 340, Azángaro",
+      domProc: "Jr. Lima N.° 290, Azángaro",
+      sinoe: "64310",
+      antecedentes:
+        "PRIMERO.- Mediante sentencia firme expedida en el año 2023 se fijó una pensión alimenticia que actualmente resulta insuficiente frente al incremento de gastos de educación secundaria y salud del menor.\n\nSEGUNDO.- Se adjuntan constancias de matrícula, boletas de útiles escolares y recibos médicos que acreditan la variación de necesidades conforme al artículo 482 del Código Civil.",
+    },
+  },
+  "Penal y Fiscal": {
+    expLabel: "Carpeta fiscal",
+    expPlaceholder: "Ej. CF-2706014501-2026-410-0",
+    marco: "Código Penal y Nuevo Código Procesal Penal (D.L. N.° 957)",
+    tituloPlaceholder: "Ej. Informe Fiscal de Denuncia por Usurpación Agravada",
+    objetoPlaceholder: "Ej. Formulación de denuncia penal ante la Fiscalía Provincial Penal",
+    antecedentesPlaceholder:
+      "PRIMERO.- Relate cronológicamente los hechos presuntamente delictivos...\n\nSEGUNDO.- Enumere los elementos de convicción, actas policiales y testigos...",
+    ejemplo: {
+      expediente: "CF-2706014501-2026-418-0",
+      sede: "Puno",
+      titulo: "Informe Fiscal sobre Denuncia por Falsificación de Documentos",
+      objeto: "Formulación de denuncia penal por presunto delito contra la fe pública",
+      solicitante: "Héctor Raúl Apaza Ticona",
+      dni: "42908123",
+      domicilio: "Av. El Sol N.° 510, Puno",
+      domProc: "Jr. Arequipa N.° 245, Puno",
+      sinoe: "19204",
+      antecedentes:
+        "PRIMERO.- El agraviado tomó conocimiento de la presentación de una constancia de posesión con firma presuntamente falsificada ante la municipalidad provincial.\n\nSEGUNDO.- Se cuenta con copia certificada del documento cuestionado y pericia grafotécnica de parte que evidencia divergencias notorias, configurando indicios del delito previsto en el artículo 427 del Código Penal.",
+    },
+  },
+  "Administrativo y Laboral": {
+    expLabel: "Expediente administrativo",
+    expPlaceholder: "Ej. ADM-2026-00912",
+    marco: "TUO Ley N.° 27444 y Nueva Ley Procesal del Trabajo (Ley N.° 29497)",
+    tituloPlaceholder: "Ej. Informe Laboral sobre Reconocimiento de Beneficios Sociales",
+    objetoPlaceholder: "Ej. Reclamación administrativa de pago de CTS y vacaciones truncas",
+    antecedentesPlaceholder:
+      "PRIMERO.- Indique la relación laboral o procedimiento administrativo y fechas...\n\nSEGUNDO.- Detalle la normativa aplicable y documentación sustentatoria...",
+    ejemplo: {
+      expediente: "ADM-2026-00940",
+      sede: "Ilave",
+      titulo: "Informe Administrativo de Recurso de Apelación bajo TUO Ley N.° 27444",
+      objeto: "Impugnación de resolución administrativa que deniega bonificación laboral",
+      solicitante: "Néstor Rubén Coaquira Limachi",
+      dni: "43198765",
+      domicilio: "Jr. Puno N.° 215, Ilave",
+      domProc: "Jr. 28 de Julio N.° 180, Ilave",
+      sinoe: "41208",
+      antecedentes:
+        "PRIMERO.- El administrado prestó servicios de manera continua durante seis años bajo régimen público, solicitando el reconocimiento de la bonificación diferencial prevista en la normativa vigente.\n\nSEGUNDO.- La resolución impugnada carece de debida motivación conforme al artículo 6 del TUO de la Ley N.° 27444, habiéndose interpuesto el recurso dentro del plazo legal de quince días hábiles.",
+    },
+  },
+};
+
 let records = [];
 let catalog = [];
+let sedesCatalog = [];
+let responsablesCatalog = [];
+let nextCode = "";
+let selectedTemplateArea = "Notarial";
+let intakeOpen = false;
 let results = [];
 let page = "cases";
 let statusFilter = "";
@@ -155,19 +274,29 @@ function setOptions(id, field, label) {
   select.value = values.includes(previous) ? previous : "";
 }
 
-async function load(refresh = false) {
+async function load(refresh = false, focusCode = "") {
   $("refresh").disabled = true;
   const services = health();
   $("list").replaceChildren(empty("Consultando el registro…", "loader-circle"));
   loadingError = "";
-  const [items, templates] = await Promise.allSettled([api("informes"), api("plantillas")]);
+  const [items, catRes] = await Promise.allSettled([api("informes"), api("catalogos")]);
   records = items.value || [];
-  catalog = templates.value || [];
+  if (catRes.status === "fulfilled" && catRes.value) {
+    catalog = catRes.value.plantillas || [];
+    sedesCatalog = catRes.value.sedes || [];
+    responsablesCatalog = catRes.value.responsables || [];
+    nextCode = catRes.value.siguiente_codigo || "";
+  } else {
+    const fallback = await api("plantillas").catch(() => null);
+    if (fallback) catalog = fallback;
+    else if (items.status === "fulfilled") toast("No se pudo cargar el catálogo de plantillas.");
+  }
   if (items.status === "rejected") loadingError = errorMessage(items.reason);
-  else if (templates.status === "rejected") toast("No se pudo cargar el catálogo de plantillas.");
   setOptions("area", "area", "Todas");
   setOptions("location", "sede", "Todas");
+  populateIntakeCatalogs();
   renderGallery();
+  if (focusCode) selected = focusCode;
   filter(true);
   await services;
   $("refresh").disabled = false;
@@ -321,6 +450,8 @@ function changePage(next, area = "") {
   const gallery = page === "templates";
   $("gallery").hidden = !gallery;
   $("workspace").hidden = gallery;
+  $("intake").hidden = page !== "cases";
+  if (page !== "cases") setIntakeOpen(false);
   $("workspace").classList.remove("show-file");
   document.querySelectorAll("nav button").forEach((btn) => {
     if (btn.dataset.page === page) {
@@ -572,13 +703,14 @@ function expand() {
 }
 $("expand").onclick = expand;
 document.addEventListener("keydown", (e) => {
-  if ($("modal").open || e.altKey || e.ctrlKey || e.metaKey) return;
+  if ($("modal").open || $("app-shell").hidden || e.altKey || e.ctrlKey || e.metaKey) return;
   const expanded = document.body.classList.contains("expanded");
   if (e.key === "Escape") {
     if (expanded) expand();
     else if (mobile.matches && $("workspace").classList.contains("show-file")) goBack();
   }
-  if (e.key === "/" && e.target !== $("query") && page !== "templates" && !expanded) {
+  const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName);
+  if (e.key === "/" && !typing && page !== "templates" && !expanded) {
     e.preventDefault();
     if (mobile.matches) goBack();
     $("query").focus();
@@ -723,4 +855,249 @@ async function generate() {
   toast(code + " generado con " + result.modelo_ia + " en " + result.tiempo_segundos + " s");
 }
 
-load();
+/* Ingreso de nuevo caso según plantilla */
+function todayISO() {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60000;
+  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+}
+
+function setIntakeOpen(open) {
+  intakeOpen = open;
+  $("intake-manual").hidden = !intakeOpen;
+  $("mode-manual").setAttribute("aria-expanded", intakeOpen);
+  if (intakeOpen) {
+    if (!$("f-fecha").value) $("f-fecha").value = todayISO();
+    if (!$("f-codigo").value && nextCode) $("f-codigo").placeholder = nextCode;
+    $("manual-error").hidden = true;
+    $("f-titulo").focus();
+  }
+}
+
+$("mode-manual").onclick = () => setIntakeOpen(!intakeOpen);
+$("manual-cancel").onclick = () => setIntakeOpen(false);
+
+function defaultResponsableForArea(areaName) {
+  const tokens = normalize(areaName);
+  const found = responsablesCatalog.find((r) => {
+    const cargo = normalize(r.cargo);
+    if (tokens.includes("notarial")) return cargo.includes("notarial");
+    if (tokens.includes("civil")) return cargo.includes("civil");
+    if (tokens.includes("familia")) return cargo.includes("familia");
+    if (tokens.includes("penal")) return cargo.includes("penal");
+    if (tokens.includes("administrativo") || tokens.includes("laboral"))
+      return cargo.includes("administrativo") || cargo.includes("laboral");
+    return false;
+  });
+  return found?.registro_icap || responsablesCatalog[0]?.registro_icap || "";
+}
+
+function selectTemplateArea(areaName) {
+  selectedTemplateArea = areaName;
+  const tpl = catalog.find((t) => t.area === areaName) || catalog[0];
+  const meta = TEMPLATE_META[areaName] || TEMPLATE_META.Notarial;
+  $("template-picker")
+    .querySelectorAll(".tpl-option")
+    .forEach((btn) => btn.setAttribute("aria-checked", btn.dataset.area === areaName));
+  $("f-exp-label").textContent = meta.expLabel;
+  $("f-expediente").placeholder = meta.expPlaceholder;
+  $("f-titulo").placeholder = meta.tituloPlaceholder;
+  $("f-objeto").placeholder = meta.objetoPlaceholder;
+  $("f-antecedentes").placeholder = meta.antecedentesPlaceholder;
+  const respDefault = defaultResponsableForArea(areaName);
+  if (respDefault && [...$("f-responsable").options].some((o) => o.value === respDefault)) {
+    $("f-responsable").value = respDefault;
+  }
+  $("tpl-guide").replaceChildren(
+    node("span", "", "Plantilla: ", node("strong", "", tpl?.plantilla || "01_notarial.docx")),
+    node("span", "", "Marco normativo: ", node("strong", "", meta.marco)),
+  );
+}
+
+function populateIntakeCatalogs() {
+  const picker = $("template-picker");
+  const list = catalog.length
+    ? catalog
+    : Object.keys(areas).map((area) => ({ area, plantilla: "" }));
+  picker.replaceChildren(
+    ...list.map((tpl) => {
+      const btn = node(
+        "button",
+        "tpl-option",
+        tile(tpl.area),
+        node("span", "", node("strong", "", tpl.area), node("small", "", tpl.plantilla || "Plantilla Word")),
+      );
+      btn.type = "button";
+      btn.role = "radio";
+      btn.dataset.area = tpl.area;
+      btn.onclick = () => selectTemplateArea(tpl.area);
+      return btn;
+    }),
+  );
+
+  const prevSede = $("f-sede").value;
+  $("f-sede").replaceChildren(
+    ...sedesCatalog.map((s) => new Option(`${s.nombre} (${s.provincia})`, s.nombre)),
+  );
+  if (prevSede && sedesCatalog.some((s) => s.nombre === prevSede)) $("f-sede").value = prevSede;
+
+  const prevResp = $("f-responsable").value;
+  $("f-responsable").replaceChildren(
+    ...responsablesCatalog.map((r) => new Option(`${r.nombres} · ${r.registro_icap}`, r.registro_icap)),
+  );
+  if (prevResp && responsablesCatalog.some((r) => r.registro_icap === prevResp))
+    $("f-responsable").value = prevResp;
+
+  if (nextCode) $("f-codigo").placeholder = `${nextCode} (automático si se deja vacío)`;
+  if (!$("f-fecha").value) $("f-fecha").value = todayISO();
+
+  const initialArea = list.some((t) => t.area === selectedTemplateArea)
+    ? selectedTemplateArea
+    : list[0]?.area || "Notarial";
+  selectTemplateArea(initialArea);
+}
+
+function clearCaseForm() {
+  $("case-form").reset();
+  $("f-fecha").value = todayISO();
+  $("manual-error").hidden = true;
+  selectTemplateArea(selectedTemplateArea);
+}
+$("manual-clear").onclick = clearCaseForm;
+
+$("fill-example").onclick = () => {
+  const meta = TEMPLATE_META[selectedTemplateArea] || TEMPLATE_META.Notarial;
+  const ex = meta.ejemplo;
+  $("f-codigo").value = "";
+  $("f-expediente").value = ex.expediente;
+  $("f-fecha").value = todayISO();
+  if ([...$("f-sede").options].some((o) => o.value === ex.sede)) $("f-sede").value = ex.sede;
+  $("f-titulo").value = ex.titulo;
+  $("f-objeto").value = ex.objeto;
+  $("f-solicitante").value = ex.solicitante;
+  $("f-dni").value = ex.dni;
+  $("f-domicilio").value = ex.domicilio;
+  $("f-dom-proc").value = ex.domProc;
+  $("f-sinoe").value = ex.sinoe;
+  $("f-antecedentes").value = ex.antecedentes;
+  $("manual-error").hidden = true;
+  toast("Ejemplo cargado para la plantilla " + selectedTemplateArea);
+};
+
+$("case-form").onsubmit = async (event) => {
+  event.preventDefault();
+  $("manual-error").hidden = true;
+  const tpl = catalog.find((t) => t.area === selectedTemplateArea);
+  const payload = {
+    codigo: $("f-codigo").value.trim(),
+    area: selectedTemplateArea,
+    plantilla: tpl?.plantilla || "",
+    expediente: $("f-expediente").value.trim(),
+    fecha_emision: $("f-fecha").value,
+    sede: $("f-sede").value,
+    responsable: $("f-responsable").value,
+    titulo: $("f-titulo").value.trim(),
+    objeto: $("f-objeto").value.trim(),
+    solicitante: $("f-solicitante").value.trim(),
+    solicitante_dni: $("f-dni").value.trim(),
+    solicitante_domicilio: $("f-domicilio").value.trim(),
+    domicilio_procesal: $("f-dom-proc").value.trim(),
+    casilla_sinoe: $("f-sinoe").value.trim(),
+    antecedentes: $("f-antecedentes").value.trim(),
+  };
+
+  $("manual-submit").disabled = true;
+  try {
+    const created = await api("informes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    clearCaseForm();
+    setIntakeOpen(false);
+    resetFilters();
+    await load(false, created.codigo);
+    openRecord(created.codigo);
+    toast(created.codigo + " registrado en la BD. Listo para generar con IA.");
+  } catch (err) {
+    $("manual-error").textContent = errorMessage(err);
+    $("manual-error").hidden = false;
+  } finally {
+    $("manual-submit").disabled = false;
+  }
+};
+
+/* Acceso basico (Login) */
+function readSession() {
+  try {
+    return JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function enterApp(session) {
+  $("login-screen").hidden = true;
+  $("app-shell").hidden = false;
+  $("session-user").textContent = session.nombre || session.usuario;
+  $("session-user").title = `${session.nombre} · ${session.cargo}`;
+  $("session-user").hidden = false;
+  load();
+}
+
+function exitApp() {
+  sessionStorage.removeItem(SESSION_KEY);
+  document.body.classList.remove("expanded");
+  setIntakeOpen(false);
+  $("app-shell").hidden = true;
+  $("login-screen").hidden = false;
+  $("login-form").reset();
+  $("login-error").hidden = true;
+  $("login-user").focus();
+}
+
+$("login-demo").onclick = () => {
+  $("login-user").value = "admin";
+  $("login-pass").value = "elmagistrado2026";
+  $("login-error").hidden = true;
+  $("login-submit").focus();
+};
+
+$("login-form").onsubmit = async (event) => {
+  event.preventDefault();
+  $("login-error").hidden = true;
+  const usuario = $("login-user").value.trim();
+  const password = $("login-pass").value;
+  if (!usuario || !password) {
+    $("login-error").textContent = "Ingresa tu usuario y contraseña.";
+    $("login-error").hidden = false;
+    return;
+  }
+  $("login-submit").disabled = true;
+  try {
+    const session = await api("auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ usuario, password }),
+    });
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    enterApp(session);
+  } catch (err) {
+    $("login-error").textContent = errorMessage(err);
+    $("login-error").hidden = false;
+  } finally {
+    $("login-submit").disabled = false;
+  }
+};
+
+$("logout").onclick = () => {
+  exitApp();
+  toast("Sesión cerrada");
+};
+
+const existingSession = readSession();
+if (existingSession?.autenticado) {
+  enterApp(existingSession);
+} else {
+  $("login-user").focus();
+}

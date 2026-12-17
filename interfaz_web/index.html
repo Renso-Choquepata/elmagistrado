@@ -8,115 +8,292 @@
     <script defer src="/static/app.js"></script>
   </head>
   <body>
-    <header>
-      <div class="wrap masthead">
-        <div class="brand"><i data-icon="scale"></i>El Magistrado</div>
-        <nav aria-label="Secciones">
-          <button data-page="cases" aria-current="page"><i data-icon="folders"></i>Expedientes</button>
-          <button data-page="templates"><i data-icon="layout-template"></i>Plantillas</button>
-          <button data-page="documents"><i data-icon="files"></i>Documentos</button>
-        </nav>
-        <div class="services">
-          <span id="db">Base de datos</span><span id="ai">IA local</span>
-          <button id="help" title="Ayuda y estado del sistema" aria-label="Ayuda y estado del sistema">
-            <i data-icon="circle-help"></i>
-          </button>
+    <section id="login-screen" aria-label="Acceso al despacho">
+      <div class="card login-card">
+        <div class="cover login-cover">
+          <div class="brand"><i data-icon="scale"></i>El Magistrado</div>
+          <p class="login-sub">Estudio Jurídico y Notarial · Gestión de Informes con IA</p>
         </div>
+        <form id="login-form" class="login-body" novalidate>
+          <h1>Iniciar sesión</h1>
+          <p class="login-copy">Ingresa con tus credenciales del despacho para gestionar expedientes y generar informes.</p>
+          <label>
+            Usuario o correo institucional
+            <input
+              type="text"
+              id="login-user"
+              class="field-input"
+              placeholder="admin o mquispe@elmagistrado.pe"
+              autocomplete="username"
+              required
+            />
+          </label>
+          <label>
+            Contraseña
+            <input
+              type="password"
+              id="login-pass"
+              class="field-input"
+              placeholder="Ingresa tu contraseña"
+              autocomplete="current-password"
+              required
+            />
+          </label>
+          <div id="login-error" class="form-alert error" role="alert" hidden></div>
+          <button type="submit" id="login-submit" class="confirm login-submit">
+            <i data-icon="lock"></i>Ingresar al despacho
+          </button>
+          <div class="login-hint">
+            <span>Acceso demo: <strong>admin</strong> / <strong>elmagistrado2026</strong></span>
+            <button type="button" id="login-demo" class="link">Completar</button>
+          </div>
+        </form>
       </div>
-    </header>
+    </section>
 
-    <main class="wrap">
-      <div class="heading">
-        <h1 id="heading">Expedientes</h1>
-        <span class="count" id="total"></span>
-        <button class="outline" id="refresh"><i data-icon="refresh-cw"></i>Actualizar</button>
-      </div>
-
-      <div id="workspace">
-        <section class="card browser" aria-label="Registro de expedientes">
-          <div class="tools">
-            <div class="search">
-              <i data-icon="search"></i>
-              <input
-                type="search"
-                id="query"
-                placeholder="Buscar por nombre, código o expediente"
-                aria-label="Buscar por nombre, código, expediente, sede o abogado"
-                autocomplete="off"
-              />
-              <kbd>/</kbd>
-            </div>
-            <button
-              class="outline"
-              id="filter"
-              title="Filtros y orden"
-              aria-label="Filtros y orden"
-              aria-expanded="false"
-              aria-controls="filters"
-            >
-              <i data-icon="sliders-horizontal"></i>
+    <div id="app-shell" hidden>
+      <header>
+        <div class="wrap masthead">
+          <div class="brand"><i data-icon="scale"></i>El Magistrado</div>
+          <nav aria-label="Secciones">
+            <button data-page="cases" aria-current="page"><i data-icon="folders"></i>Expedientes</button>
+            <button data-page="templates"><i data-icon="layout-template"></i>Plantillas</button>
+            <button data-page="documents"><i data-icon="files"></i>Documentos</button>
+          </nav>
+          <div class="services">
+            <span id="db">Base de datos</span><span id="ai">IA local</span>
+            <span id="session-user" class="session-pill" hidden></span>
+            <button id="help" title="Ayuda y estado del sistema" aria-label="Ayuda y estado del sistema">
+              <i data-icon="circle-help"></i>
+            </button>
+            <button id="logout" title="Cerrar sesión" aria-label="Cerrar sesión">
+              <i data-icon="log-out"></i>
             </button>
           </div>
-          <div id="filters" hidden>
-            <label>Especialidad<select id="area"></select></label>
-            <label>Sede<select id="location"></select></label>
-            <label
-              >Orden<select id="order">
-                <option value="codigo">Por código</option>
-                <option value="fecha">Más recientes</option>
-                <option value="solicitante">Por nombre</option>
-              </select></label
-            >
-            <button class="link" id="reset">Limpiar filtros</button>
+        </div>
+      </header>
+
+      <main class="wrap">
+        <div class="heading">
+          <h1 id="heading">Expedientes</h1>
+          <span class="count" id="total"></span>
+          <button class="outline" id="refresh"><i data-icon="refresh-cw"></i>Actualizar</button>
+        </div>
+
+        <section id="intake" class="card intake" aria-label="Ingresar nuevo caso">
+          <div class="intake-head">
+            <div class="intake-title">
+              <span class="tile"><i data-icon="file-pen-line"></i></span>
+              <div>
+                <h2>Ingresar nuevo caso</h2>
+                <p>Registra un expediente según su plantilla Word para guardarlo en la BD y generar su informe con IA.</p>
+              </div>
+            </div>
+            <div class="intake-modes">
+              <button
+                type="button"
+                id="mode-manual"
+                class="outline"
+                aria-expanded="false"
+                aria-controls="intake-manual"
+              >
+                <i data-icon="layout-template"></i>Nuevo caso según plantilla
+              </button>
+            </div>
           </div>
-          <div class="tabs" id="states" aria-label="Filtrar por estado"></div>
-          <span class="sr" id="result-count" role="status"></span>
-          <div id="list"></div>
-        </section>
 
-        <section id="detail" class="card" aria-label="Expediente seleccionado">
-          <div id="empty" class="empty"></div>
-          <article id="file" hidden>
-            <button class="back link" id="back"><i data-icon="arrow-left"></i>Volver al listado</button>
-            <div class="cover">
-              <div class="reference"><span id="code"></span><span id="specialty"></span></div>
-              <h2 id="title"></h2>
-              <div class="meta">
-                <i data-icon="map-pin"></i><span id="city"></span><i data-icon="calendar-days"></i
-                ><span id="date"></span>
+          <div id="intake-manual" class="intake-panel" hidden>
+            <form id="case-form" novalidate>
+              <div class="intake-section-head">
+                <span class="intake-step">1. Selecciona la plantilla del área</span>
+                <button type="button" id="fill-example" class="link">Rellenar ejemplo de plantilla</button>
               </div>
-            </div>
-            <div class="tabs" id="tabs" aria-label="Contenido del expediente">
-              <button data-view="summary"><i data-icon="clipboard-list"></i>Ficha general</button>
-              <button data-view="facts"><i data-icon="align-left"></i>Antecedentes</button>
-              <button data-view="preview"><i data-icon="file-text"></i>Vista previa</button>
-              <button id="expand" title="Ampliar" aria-label="Ampliar"><i data-icon="maximize-2"></i></button>
-            </div>
-            <div id="content" tabindex="0"></div>
-            <footer>
-              <div id="notice" role="status" hidden></div>
-              <div class="actions">
-                <button id="choose" class="outline" title="Seleccionar plantilla">
-                  <i data-icon="layout-template"></i>
-                  <span>Plantilla<strong id="format"></strong></span>
-                  <i data-icon="chevron-down"></i>
+              <div id="template-picker" class="template-picker" role="radiogroup" aria-label="Plantilla del caso"></div>
+              <div id="tpl-guide" class="tpl-guide"></div>
+
+              <div class="intake-section-head">
+                <span class="intake-step">2. Datos del expediente y plantilla</span>
+              </div>
+              <div class="form-grid cols-3">
+                <label>
+                  Código de informe
+                  <input type="text" id="f-codigo" class="field-input" placeholder="INF-2026-009" />
+                </label>
+                <label>
+                  <span id="f-exp-label">Expediente / Kardex</span>
+                  <input type="text" id="f-expediente" class="field-input" placeholder="NOT-2026-00301" />
+                </label>
+                <label>
+                  Fecha de emisión
+                  <input type="date" id="f-fecha" class="field-input" required />
+                </label>
+              </div>
+
+              <div class="form-grid cols-2">
+                <label>
+                  Sede judicial / notarial
+                  <select id="f-sede" required></select>
+                </label>
+                <label>
+                  Abogado responsable
+                  <select id="f-responsable" required></select>
+                </label>
+              </div>
+
+              <div class="form-grid cols-2">
+                <label>
+                  Título del informe *
+                  <input type="text" id="f-titulo" class="field-input" required />
+                </label>
+                <label>
+                  Objeto del informe *
+                  <input type="text" id="f-objeto" class="field-input" required />
+                </label>
+              </div>
+
+              <div class="intake-section-head">
+                <span class="intake-step">3. Datos del solicitante</span>
+              </div>
+              <div class="form-grid cols-3">
+                <label>
+                  Nombres y apellidos *
+                  <input type="text" id="f-solicitante" class="field-input" placeholder="Ej. María Elena Quispe Flores" required />
+                </label>
+                <label>
+                  DNI (8 dígitos) *
+                  <input
+                    type="text"
+                    id="f-dni"
+                    class="field-input"
+                    maxlength="8"
+                    inputmode="numeric"
+                    placeholder="Ej. 45218934"
+                    required
+                  />
+                </label>
+                <label>
+                  Domicilio real *
+                  <input type="text" id="f-domicilio" class="field-input" placeholder="Ej. Jr. Lima N.° 420, Puno" required />
+                </label>
+              </div>
+              <div class="form-grid cols-2">
+                <label>
+                  Domicilio procesal (opcional)
+                  <input type="text" id="f-dom-proc" class="field-input" placeholder="Ej. Jr. Puno N.° 310, Puno" />
+                </label>
+                <label>
+                  Casilla SINOE (opcional)
+                  <input type="text" id="f-sinoe" class="field-input" placeholder="Ej. 18420" />
+                </label>
+              </div>
+
+              <div class="intake-section-head">
+                <span class="intake-step">4. Antecedentes y hechos (cuerpo del informe .txt) *</span>
+              </div>
+              <label>
+                <span class="sr">Antecedentes del caso</span>
+                <textarea id="f-antecedentes" class="field-input" rows="4" required></textarea>
+              </label>
+
+              <div id="manual-error" class="form-alert error" role="alert" hidden></div>
+
+              <div class="intake-actions">
+                <button type="button" id="manual-clear" class="outline">Limpiar</button>
+                <button type="button" id="manual-cancel" class="outline">Cancelar</button>
+                <button type="submit" id="manual-submit" class="confirm">
+                  <i data-icon="plus"></i>Guardar caso en BD
                 </button>
-                <button id="generate"><i data-icon="sparkles"></i>Generar con IA</button>
-                <a
-                  id="download"
-                  class="outline"
-                  title="Descargar Word guardado"
-                  aria-label="Descargar Word guardado"
-                  ><i data-icon="download"></i
-                ></a>
               </div>
-            </footer>
-          </article>
+            </form>
+          </div>
         </section>
-      </div>
 
-      <section id="gallery" aria-label="Plantillas disponibles" hidden></section>
-    </main>
+        <div id="workspace">
+          <section class="card browser" aria-label="Registro de expedientes">
+            <div class="tools">
+              <div class="search">
+                <i data-icon="search"></i>
+                <input
+                  type="search"
+                  id="query"
+                  placeholder="Buscar por nombre, código o expediente"
+                  aria-label="Buscar por nombre, código, expediente, sede o abogado"
+                  autocomplete="off"
+                />
+                <kbd>/</kbd>
+              </div>
+              <button
+                class="outline"
+                id="filter"
+                title="Filtros y orden"
+                aria-label="Filtros y orden"
+                aria-expanded="false"
+                aria-controls="filters"
+              >
+                <i data-icon="sliders-horizontal"></i>
+              </button>
+            </div>
+            <div id="filters" hidden>
+              <label>Especialidad<select id="area"></select></label>
+              <label>Sede<select id="location"></select></label>
+              <label
+                >Orden<select id="order">
+                  <option value="codigo">Por código</option>
+                  <option value="fecha">Más recientes</option>
+                  <option value="solicitante">Por nombre</option>
+                </select></label
+              >
+              <button class="link" id="reset">Limpiar filtros</button>
+            </div>
+            <div class="tabs" id="states" aria-label="Filtrar por estado"></div>
+            <span class="sr" id="result-count" role="status"></span>
+            <div id="list"></div>
+          </section>
+
+          <section id="detail" class="card" aria-label="Expediente seleccionado">
+            <div id="empty" class="empty"></div>
+            <article id="file" hidden>
+              <button class="back link" id="back"><i data-icon="arrow-left"></i>Volver al listado</button>
+              <div class="cover">
+                <div class="reference"><span id="code"></span><span id="specialty"></span></div>
+                <h2 id="title"></h2>
+                <div class="meta">
+                  <i data-icon="map-pin"></i><span id="city"></span><i data-icon="calendar-days"></i
+                  ><span id="date"></span>
+                </div>
+              </div>
+              <div class="tabs" id="tabs" aria-label="Contenido del expediente">
+                <button data-view="summary"><i data-icon="clipboard-list"></i>Ficha general</button>
+                <button data-view="facts"><i data-icon="align-left"></i>Antecedentes</button>
+                <button data-view="preview"><i data-icon="file-text"></i>Vista previa</button>
+                <button id="expand" title="Ampliar" aria-label="Ampliar"><i data-icon="maximize-2"></i></button>
+              </div>
+              <div id="content" tabindex="0"></div>
+              <footer>
+                <div id="notice" role="status" hidden></div>
+                <div class="actions">
+                  <button id="choose" class="outline" title="Seleccionar plantilla">
+                    <i data-icon="layout-template"></i>
+                    <span>Plantilla<strong id="format"></strong></span>
+                    <i data-icon="chevron-down"></i>
+                  </button>
+                  <button id="generate"><i data-icon="sparkles"></i>Generar con IA</button>
+                  <a
+                    id="download"
+                    class="outline"
+                    title="Descargar Word guardado"
+                    aria-label="Descargar Word guardado"
+                    ><i data-icon="download"></i
+                  ></a>
+                </div>
+              </footer>
+            </article>
+          </section>
+        </div>
+
+        <section id="gallery" aria-label="Plantillas disponibles" hidden></section>
+      </main>
+    </div>
 
     <dialog id="modal" aria-labelledby="modal-title">
       <div class="dialog-head">

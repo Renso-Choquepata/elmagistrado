@@ -150,3 +150,113 @@ def test_generacion_con_formato_elegido_no_cambia_el_registro(registro, tmp_path
     assert registro["plantilla"] == "01_notarial.docx"
     vista = routes.visualizar_documento(res.codigo)
     assert any("INFORME PROCESAL CIVIL" in p for p in vista.bloques)
+
+
+def test_login_basico_acepta_admin_y_abogado_y_rechaza_clave_invalida(monkeypatch):
+    from modulo_4_api.schemas import LoginRequest
+
+    ok = routes.iniciar_sesion(LoginRequest(usuario="admin", password=routes.APP_LOGIN_PASSWORD))
+    assert ok.autenticado is True
+    assert ok.usuario == "admin"
+
+    monkeypatch.setattr(
+        routes,
+        "buscar_responsable_por_correo",
+        lambda correo: {
+            "nombres": "Abog. Maribel Quispe Condori",
+            "cargo": "Abogada Especialista en Derecho Notarial",
+            "correo": correo,
+        },
+    )
+    ok_abog = routes.iniciar_sesion(
+        LoginRequest(usuario="mquispe@elmagistrado.pe", password=routes.APP_LOGIN_PASSWORD)
+    )
+    assert ok_abog.autenticado is True
+    assert "Maribel" in ok_abog.nombre
+
+    with pytest.raises(HTTPException) as exc:
+        routes.iniciar_sesion(LoginRequest(usuario="admin", password="incorrecta"))
+    assert exc.value.status_code == 401
+
+
+def test_crear_nuevo_informe_guarda_en_bd_y_crea_txt(monkeypatch, tmp_path):
+    from modulo_2_lectura_txt.reader import guardar_cuerpo_txt, leer_cuerpo_txt
+    from modulo_4_api.schemas import NuevoInformeRequest
+
+    def fake_crear_informe(payload, guardar_txt_cb=None):
+        codigo = payload["codigo"] or "INF-2026-099"
+        if guardar_txt_cb:
+            guardar_txt_cb(codigo)
+        return {**ENCABEZADO_EJEMPLO, "codigo": codigo, "titulo": payload["titulo"]}
+
+    monkeypatch.setattr(routes, "crear_informe", fake_crear_informe)
+    monkeypatch.setattr(
+        routes,
+        "guardar_cuerpo_txt",
+        lambda cod, texto: guardar_cuerpo_txt(cod, texto, carpeta_textos=tmp_path),
+    )
+
+    solicitud = NuevoInformeRequest(
+        codigo="INF-2026-099",
+        area="Notarial",
+        titulo="Informe de Prueba Notarial",
+        expediente="NOT-2026-00999",
+        fecha_emision="2026-05-01",
+        sede="Puno",
+        objeto="Verificacion de minuta",
+        solicitante="Rosa Quispe Mamani",
+        solicitante_dni="45218934",
+        solicitante_domicilio="Jr. Lima 420, Puno",
+        antecedentes="PRIMERO.- Hecho uno.\n\nSEGUNDO.- Hecho dos.",
+    )
+    creado = routes.crear_nuevo_informe(solicitud)
+    assert creado["codigo"] == "INF-2026-099"
+    assert leer_cuerpo_txt("INF-2026-099", carpeta_textos=tmp_path) == [
+        "PRIMERO.- Hecho uno.",
+        "SEGUNDO.- Hecho dos.",
+    ]
+
+
+def test_importar_csv_crea_casos_validos_y_reporta_errores(monkeypatch, tmp_path):
+    from modulo_2_lectura_txt.reader import guardar_cuerpo_txt, leer_cuerpo_txt
+    from modulo_4_api.schemas import ImportarCSVRequest
+
+    contador = {"n": 90}
+
+    def fake_crear_informe(payload, guardar_txt_cb=None):
+        codigo = payload["codigo"] or f"INF-2026-0{contador['n']}"
+        contador["n"] += 1
+        if guardar_txt_cb:
+            guardar_txt_cb(codigo)
+        return {**ENCABEZADO_EJEMPLO, "codigo": codigo}
+
+    monkeypatch.setattr(routes, "crear_informe", fake_crear_informe)
+    monkeypatch.setattr(
+        routes,
+        "guardar_cuerpo_txt",
+        lambda cod, texto: guardar_cuerpo_txt(cod, texto, carpeta_textos=tmp_path),
+    )
+
+    csv_texto = (
+        "area;titulo;objeto;solicitante;solicitante_dni;solicitante_domicilio;antecedentes\n"
+        "Civil;Demanda Civil CSV;Cobro de soles;Juan Perez;41234567;Jr. Puno 100;PRIMERO.- Hecho A. | SEGUNDO.- Hecho B.\n"
+        "Civil;;Falta titulo;Maria Lopez;41234568;Jr. Puno 200;PRIMERO.- Antecedente.\n"
+    )
+    res = routes.importar_informes_csv(ImportarCSVRequest(contenido_csv=csv_texto))
+    assert res.total_filas == 2
+    assert res.creados == 1
+    assert res.codigos == ["INF-2026-090"]
+    assert len(res.errores) == 1
+    assert res.errores[0].fila == 3
+    assert leer_cuerpo_txt("INF-2026-090", carpeta_textos=tmp_path) == [
+        "PRIMERO.- Hecho A.",
+        "SEGUNDO.- Hecho B.",
+    ]
+
+
+def test_descargar_plantilla_csv_devuelve_encabezados_validos():
+    respuesta = routes.descargar_plantilla_csv()
+    texto = respuesta.body.decode("utf-8-sig")
+    lineas = [l for l in texto.splitlines() if l.strip()]
+    assert len(lineas) == 3
+    assert "area" in lineas[0] and "antecedentes" in lineas[0]

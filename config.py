@@ -26,3 +26,7 @@ OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3:1.7b")
 OLLAMA_TIMEOUT = float(os.getenv("OLLAMA_TIMEOUT", "120"))
 OLLAMA_MAX_REINTENTOS = int(os.getenv("OLLAMA_MAX_REINTENTOS", "2"))
+
+# Acceso basico al despacho (interfaz web)
+APP_LOGIN_USER = os.getenv("APP_LOGIN_USER", "admin")
+APP_LOGIN_PASSWORD = os.getenv("APP_LOGIN_PASSWORD", "elmagistrado2026")
